@@ -50,6 +50,8 @@ import {
   type RestaurantBranding,
 } from "@/lib/api";
 import { menuApi, menuProduct, TenantApiError } from "@/lib/tenant-menu";
+import { loyaltyErrorMessage, loyaltyErrorKey } from "@/lib/loyalty";
+import { pendingReferralCode, captureReferralFromUrl, clearPendingReferral } from "@/lib/referral";
 import { couponApi, couponErrorMessage, customerOrders, idempotencyKey, orderApi, uploadPaymentProof } from "@/lib/tenant-orders";
 import { localAccount, rememberLocalAccount } from "@/lib/local-accounts";
 import {
@@ -144,6 +146,11 @@ type AppContextValue = {
   couponDiscount: number;
   /** Validates the code on the server; `message` says why when it is refused. */
   applyCoupon: (code: string) => Promise<{ ok: true } | { ok: false; message: string }>;
+  /** Loyalty opt-in gate from branding; false hides every loyalty surface. */
+  loyaltyEnabled: boolean;
+  /** The claimed voucher (redemption id, not reward id) sent with the order. */
+  rewardRedemptionId: string | null;
+  setRewardRedemptionId: (id: string | null) => void;
   orderNote: string;
   setOrderNote: (note: string) => void;
   profile: Profile;
@@ -678,6 +685,9 @@ export function placeOrderErrorMessage(error: unknown): string {
     if (keys.includes("InvalidPaymentMethod")) {
       return "طريقة الدفع دي مش متاحة حالياً";
     }
+    if (loyaltyErrorKey(error)) {
+      return loyaltyErrorMessage(error);
+    }
     if (keys.includes("Coupon")) {
       return couponErrorMessage(error);
     }
@@ -805,6 +815,7 @@ export function AppProvider({
     liveTransport ? [] : seedOrders,
     decodeOrders,
   );
+  const [rewardRedemptionId, setRewardRedemptionId] = useState<string | null>(null);
   const [coupon, setCoupon, couponReady] = usePersistentState<string | null>(
     storageKeys.coupon,
     null,
@@ -957,6 +968,11 @@ export function AppProvider({
       ? (deliveryQuote?.deliveryFee ?? null)
       : demoDeliveryFee;
   const branding = brandingCache?.branding ?? null;
+  const loyaltyEnabled = branding?.isLoyaltyEnabled === true;
+  // A friend's share link (`?ref=CODE`) is remembered for the onboarding step.
+  useEffect(() => {
+    captureReferralFromUrl(window.location.search);
+  }, []);
 
   // Menu images are storage keys: the tenant's own public prefix (the one its
   // logo already lives under) is what makes them loadable.
@@ -1570,6 +1586,7 @@ export function AppProvider({
     (silent = false) => {
       setLines([]);
       setCoupon(null);
+      setRewardRedemptionId(null);
       setOrderNote("");
       if (!silent) toast(t("تم تفريغ السلة"));
     },
@@ -1603,7 +1620,9 @@ export function AppProvider({
         firstName,
         lastName,
         email,
+        referralCode: loyaltyEnabled ? pendingReferralCode() : null,
       });
+      clearPendingReferral();
 
       // Completion rotates the pair, so the in-memory grant has to move with it.
       const nextGrant = grantFromTokens(result.session);
@@ -1627,6 +1646,7 @@ export function AppProvider({
     [
       applyGrant,
       customer,
+      loyaltyEnabled,
       profile.email,
       refreshNow,
       setCustomer,
@@ -1993,6 +2013,7 @@ export function AppProvider({
           customerNotes: orderNote?.trim() ? orderNote.trim() : null,
           paymentMethod: apiMethod,
           couponCode: coupon ?? null,
+          ...(loyaltyEnabled && rewardRedemptionId ? { rewardRedemptionId } : {}),
         };
         try {
           const placed = await orderApi.place(payload, authFetch, idempotencyKey());
@@ -2062,6 +2083,8 @@ export function AppProvider({
       authFetch,
       coupon,
       couponDiscount,
+      loyaltyEnabled,
+      rewardRedemptionId,
       currentDeliveryFee,
       customer,
       orderNote,
@@ -2094,6 +2117,9 @@ export function AppProvider({
       coupon,
       couponDiscount,
       applyCoupon,
+      loyaltyEnabled,
+      rewardRedemptionId,
+      setRewardRedemptionId,
       orderNote,
       setOrderNote,
       profile,
@@ -2150,6 +2176,9 @@ export function AppProvider({
       coupon,
       couponDiscount,
       applyCoupon,
+      loyaltyEnabled,
+      rewardRedemptionId,
+      setRewardRedemptionId,
       orderNote,
       setOrderNote,
       profile,
