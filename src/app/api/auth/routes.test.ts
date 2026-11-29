@@ -1,16 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/*
- * The handlers themselves are four lines each, and that is exactly why they are
- * worth a file: every rule they have to get right is about what they pass on —
- * the cookie header, the parsed body, the proxy's protocol — and a handler that
- * drops one of them does not throw. It quietly writes a session cookie over
- * plaintext, or forwards a token the page cached, or hands Next.js a promise it
- * never resolves.
- *
- * The upstream is stubbed at the same seam `auth-bff.test.ts` uses, so a route
- * failure here can only come from the route.
- */
+// The handlers themselves are four lines each
 vi.mock(import("@/lib/api"), async (importOriginal) => {
   const actual = await importOriginal();
   return { ...actual, forwardToTenant: vi.fn() };
@@ -122,9 +112,7 @@ describe("the auth routes never cache and never answer with a credential in the 
       import("@/app/api/auth/session/route"),
     ]);
 
-    // `cacheComponents: true` makes `export const dynamic` a build error, and
-    // these handlers are per-request anyway: they read the cookie, the proxy
-    // headers, or the body. The assertion is a guard against re-adding it.
+    // cacheComponents: true makes export const dynamic a build error
     for (const route of routes) expect(route).not.toHaveProperty("dynamic");
   });
 
@@ -156,7 +144,7 @@ describe("POST /api/auth/otp/verify", () => {
     expect(cookie).toHaveLength(1);
     expect(cookie[0]).toContain(`nawy_refresh=${SESSION_DATA.refreshToken}`);
     expect(cookie[0]).toContain("HttpOnly");
-    // The cookie is the only carrier: nothing the page can parse holds the token.
+    // The cookie is the only carrier: nothing the page can parse holds the token
     expect(JSON.stringify(await response.json())).not.toContain("refresh-1");
   });
 

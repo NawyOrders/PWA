@@ -11,10 +11,7 @@ import {
   type Redemption,
 } from "@/lib/loyalty";
 
-/**
- * Cart points estimate, upsell nudge and the checkout voucher picker.
- * Renders nothing unless the tenant has loyalty on and a customer is signed in.
- */
+// Cart points estimate, upsell nudge and the checkout voucher picker
 export function LoyaltyCheckout({ delivery }: { delivery: boolean }) {
   const {
     authFetch, loyaltyEnabled, loggedIn, lang, t, subtotal, lines, productById, coupon, couponDiscount,
@@ -25,7 +22,7 @@ export function LoyaltyCheckout({ delivery }: { delivery: boolean }) {
   const [allowStacking, setAllowStacking] = useState(false);
   const active = loyaltyEnabled && loggedIn && subtotal > 0;
 
-  // The estimate is debounced: typing in the cart must not fire a request per tap.
+  // The estimate is debounced: typing in the cart must not fire a request per tap
   useEffect(() => {
     if (!active) return;
     let stale = false;
@@ -70,7 +67,7 @@ export function LoyaltyCheckout({ delivery }: { delivery: boolean }) {
     [vouchers, subtotal, cartItems, delivery, deliveryFee, coupon, allowStacking, preview?.redemptionStackingBlockedByCoupon],
   );
 
-  // A selected voucher that stopped being valid (coupon added, item removed) is dropped, never sent.
+  // A selected voucher that stopped being valid (coupon added, item removed) is dropped
   useEffect(() => {
     if (!rewardRedemptionId) return;
     const found = checks.find((entry) => entry.voucher.id === rewardRedemptionId);

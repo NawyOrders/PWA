@@ -2,11 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { clearLocalCustomers, localCustomer, rememberLocalCustomer } from "@/lib/local-customers";
 import { storageKeys } from "@/lib/storage";
 
-/**
- * The local customer table is the only durable identity the two offline
- * transports keep, so its contract is small and strict: phone digits in, the
- * registered name and a stable id out, and nothing else ever stored.
- */
+// The local customer table is the only durable identity the two offline transports
 
 const PHONE = "+201012345678";
 
@@ -36,7 +32,7 @@ describe("rememberLocalCustomer / localCustomer", () => {
   it("accepts an explicit id so the simulator can persist the id it already minted", () => {
     rememberLocalCustomer(PHONE, "Mona Hassan", "cus-mock-0005");
     expect(localCustomer(PHONE)).toEqual({ id: "cus-mock-0005", fullName: "Mona Hassan" });
-    // A later rename without an explicit id keeps the simulator's id, not a new one.
+    // A later rename without an explicit id keeps the simulator's id, not a new one
     expect(rememberLocalCustomer(PHONE, "Mona Ali")?.id).toBe("cus-mock-0005");
   });
 

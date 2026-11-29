@@ -142,8 +142,7 @@ export function LeafletMap({
   const pickRef = useRef(onPick);
   const clickRef = useRef(onMarkerClick);
   const didFit = useRef(false);
-  // Leaflet has no "who moved me" flag, so programmatic moves are matched against this target and
-  // only genuine gestures are reported through onPick.
+  // Leaflet has no "who moved me" flag, so programmatic moves are matched against this
   const pendingMove = useRef<[number, number] | null>(null);
 
   pickRef.current = onPick;
@@ -184,7 +183,7 @@ export function LeafletMap({
       pendingMove.current = [event.latlng.lat, event.latlng.lng];
       map.panTo(event.latlng, { animate: true });
     });
-    // Only a real gesture lifts the suppression, so resize and tile-driven moveends never move the pin.
+    // Only a real gesture lifts the suppression
     map.on("dragstart zoomstart", () => {
       pendingMove.current = null;
     });
@@ -213,7 +212,7 @@ export function LeafletMap({
       routeLayer.current = null;
       didFit.current = false;
     };
-    // The map instance is created once; markers/center changes are handled below.
+    // The map instance is created once; markers/center changes are handled below
   }, []);
 
   useEffect(() => {

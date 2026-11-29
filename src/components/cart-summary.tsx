@@ -35,8 +35,7 @@ export function CartSummary({
   const { lines, count, subtotal, t, coupon, couponDiscount, applyCoupon, orderNote, productById, deliveryFee: quotedFee } = useApp();
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
-  // A line the selected branch does not sell blocks the next step until the
-  // customer removes it or picks a branch that has it. Nothing is removed here.
+  // A line the selected branch does not sell blocks the next step until the // customer
   const hasUnavailable = lines.some((line) => productById(line.productId)?.isAvailable === false);
   const ctaDisabled = ctaDisabledProp || hasUnavailable;
 

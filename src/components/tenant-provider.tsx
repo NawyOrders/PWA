@@ -5,38 +5,22 @@ import { AppProvider } from "@/components/providers";
 import { fetchTenantBranding, type TenantBrandingResult } from "@/lib/tenant-branding";
 import { isTenantRootHost, tenantApiBaseUrl, tenantSlugFromHost } from "@/lib/tenant";
 
-/**
- * Server half of the storefront's tenant bootstrap.
- *
- * It reads the slug the middleware resolved, fetches that tenant's branding
- * before the page renders, and hands the result to the client provider. A
- * `404 Tenant Not Found` from the tenant API becomes the app's 404 page; a
- * backend that is merely down keeps the built-in palette instead of taking the
- * storefront offline.
- */
+// Server half of the storefront's tenant bootstrap
 export async function TenantProvider({ children }: { children: React.ReactNode }) {
-  // Opt into a per-request render before the branding fetch. Without this the
-  // build can start the fetch during prerender and Next rejects the fetch
-  // promise when that prerender finishes, which would make every unknown slug
-  // look like a backend outage instead of a 404.
+  // Opt into a per-request render before the branding fetch
   await connection();
   const requestHeaders = await headers();
   const host = requestHeaders.get("host");
   const slug = requestHeaders.get("x-tenant-slug") ?? tenantSlugFromHost(host);
 
-  // A host under the storefront domain must resolve to a tenant. Middleware
-  // already answers 404 for this case; this is the belt-and-braces path for a
-  // request that reached the render without passing through it.
+  // A host under the storefront domain must resolve to a tenant
   if (!slug && isTenantRootHost(host)) notFound();
 
-  // The single-tenant env name is a local-development fallback only; the
-  // production deployment uses the per-request slug and never sets it.
+  // The single-tenant env name is a local-development fallback only
   const fallbackApiBaseUrl = (process.env.TENANT_API_BASE_URL ?? "").trim();
   const apiBaseUrl = slug ? tenantApiBaseUrl(slug) : fallbackApiBaseUrl || null;
 
-  // Middleware already fetched branding for a document request so it could
-  // answer 404 before the stream starts. Reuse that payload instead of paying
-  // for a second GET. RSC navigations have no header and fetch here.
+  // Middleware already fetched branding for a document request so it could // answer 404
   const encodedBranding = requestHeaders.get("x-tenant-branding");
   let branding: TenantBrandingResult | null = null;
   if (encodedBranding) {

@@ -50,9 +50,7 @@ function fakeStorage(initial: Record<string, string> = {}) {
   };
 }
 
-/* -------------------------------------------------------------------------- */
-/* Identity and grant: the two halves of a session                            */
-/* -------------------------------------------------------------------------- */
+// Identity and grant: the two halves of a session
 
 describe("identityFromPayload", () => {
   it("keeps exactly what the app may persist", () => {
@@ -129,9 +127,7 @@ describe("grantFromTokens", () => {
   });
 });
 
-/* -------------------------------------------------------------------------- */
-/* Storage is untrusted input                                                 */
-/* -------------------------------------------------------------------------- */
+// Storage is untrusted input
 
 describe("decodeSession", () => {
   it("round-trips the identity the app wrote", () => {
@@ -153,9 +149,7 @@ describe("decodeSession", () => {
   });
 
   it("keeps a dropped cookie's refresh token only long enough to adopt it", () => {
-    // Sessions written before the token moved into an httpOnly cookie carry it
-    // in storage. It is reported once, to the code that hands it to the BFF, and
-    // never becomes part of the identity that gets written back.
+    // Sessions written before the token moved into an httpOnly cookie carry it // in
     const stored = decodeSession({ customerId: "c", phoneNumber: "p", refreshToken: "legacy-token" });
     expect(stored?.legacyRefreshToken).toBe("legacy-token");
     expect(stored?.identity).not.toHaveProperty("refreshToken");
@@ -204,9 +198,7 @@ describe("expiry helpers", () => {
   });
 });
 
-/* -------------------------------------------------------------------------- */
-/* One refresh at a time, per tab and per browser                             */
-/* -------------------------------------------------------------------------- */
+// One refresh at a time, per tab and per browser
 
 describe("createStorageRefreshLock", () => {
   it("lets the first claimer hold it and refuses a second tab", () => {
@@ -242,15 +234,14 @@ describe("createStorageRefreshLock", () => {
     expect(a.acquire()).toBe(true);
     now = NOW + 14_000;
     expect(b.acquire()).toBe(false);
-    // A tab that was closed mid-refresh must not sign nobody back in forever.
+    // A tab that was closed mid-refresh must not sign nobody back in forever
     now = NOW + 16_000;
     expect(b.acquire()).toBe(true);
   });
 
   it("settles a simultaneous claim on one winner", () => {
     const storage = fakeStorage();
-    // Same instant, same starting state: the write-then-re-read rule is what
-    // makes exactly one of these proceed.
+    // Same instant, same starting state: the write-then-re-read rule is what // makes
     const a = createStorageRefreshLock({ storage, now: () => NOW, id: "tab-a" });
     const b = createStorageRefreshLock({ storage, now: () => NOW, id: "tab-b" });
     const wins = [a.acquire(), b.acquire()].filter(Boolean).length;
@@ -282,8 +273,7 @@ describe("createStorageRefreshLock", () => {
       },
     };
     const lock = createStorageRefreshLock({ storage, now: () => NOW, id: "tab-a" });
-    // A browser that will not let us coordinate is still one browser: the tab
-    // may refresh, it just cannot prove another tab is not doing the same.
+    // A browser that will not let us coordinate is still one browser
     expect(lock.acquire()).toBe(true);
     expect(() => lock.release()).not.toThrow();
   });
@@ -298,23 +288,20 @@ describe("createStorageRefreshLock", () => {
     };
     const lock = createStorageRefreshLock({ storage: stubborn, now: () => NOW, id: "tab-a" });
     expect(lock.acquire()).toBe(true);
-    // The record stays where it was: making it stale is the TTL's job, not a
-    // delete this browser just refused.
+    // The record stays where it was: making it stale is the TTL's job
     expect(() => lock.release()).not.toThrow();
     expect(stubborn.map.size).toBe(1);
 
     const next = createStorageRefreshLock({ storage, now: () => NOW, id: "tab-b" });
     expect(next.acquire()).toBe(false);
-    // ...until the default TTL — two request timeouts — makes it fair game.
+    // ...until the default TTL, two request timeouts, makes it fair game
     expect(
       createStorageRefreshLock({ storage, now: () => NOW + REQUEST_TIMEOUT_MS * 2, id: "tab-c" }).acquire(),
     ).toBe(true);
   });
 
   it("names a tab without crypto.randomUUID, and names the next one differently", () => {
-    // Some webviews expose a `crypto` with no UUID helper. The fallback still
-    // has to differ per tab, or two tabs would hold the same name and wait on
-    // each other forever.
+    // Some webviews expose a crypto with no UUID helper
     vi.stubGlobal("crypto", { randomUUID: undefined });
     try {
       const first = createStorageRefreshLock();
@@ -333,8 +320,7 @@ describe("createStorageRefreshLock", () => {
   });
 
   it("treats a page with no storage at all as uncontended", () => {
-    // The default wiring, not an injected `storage: null`: a non-browser host
-    // has no `localStorage` to look at, and one tab cannot be racing itself.
+    // The default wiring, not an injected storage: null
     vi.stubGlobal("localStorage", undefined);
     try {
       const lock = createStorageRefreshLock();
@@ -347,9 +333,7 @@ describe("createStorageRefreshLock", () => {
   });
 });
 
-/* -------------------------------------------------------------------------- */
-/* The wiring the provider actually uses: no injected storage, no fake clock  */
-/* -------------------------------------------------------------------------- */
+// The wiring the provider actually uses: no injected storage, no fake clock
 
 describe("createStorageRefreshLock with its defaults", () => {
   const KEY = "nawy-refresh-lock-v1";
@@ -393,8 +377,7 @@ describe("createStorageRefreshLock with its defaults", () => {
       ids.add(record().id);
       lock.release();
     }
-    // Three separately constructed defaults, three different owners: nothing
-    // here may be a constant another tab can guess.
+    // Three separately constructed defaults, three different owners
     expect(ids.size).toBe(3);
     expect([...ids].every((id) => id.length > 0)).toBe(true);
   });
@@ -407,9 +390,7 @@ describe("createStorageRefreshLock with its defaults", () => {
     );
 
     const lock = createStorageRefreshLock();
-    // Past the TTL the record is a corpse, not a holder: `held()` is what a
-    // waiter loops on, so reading a dead tab as "still held" would stall every
-    // other tab for the length of a timeout that has already expired.
+    // Past the TTL the record is a corpse, not a holder
     expect(lock.held()).toBe(false);
     expect(lock.acquire()).toBe(true);
     expect(record().id).not.toBe("tab-closed-mid-refresh");
@@ -440,8 +421,7 @@ describe("createRefreshCoordinator", () => {
   });
 
   it("runs without any lock at all", async () => {
-    // The server render and any host without `window` land here: nothing to
-    // serialise against, so the single-flight rule inside the tab still holds.
+    // The server render and any host without window land here
     const request = vi.fn(async () => pair);
     const coordinator = createRefreshCoordinator({ request, now: () => NOW });
     const [first, second] = await Promise.all([coordinator.refresh(), coordinator.refresh()]);
@@ -503,8 +483,7 @@ describe("createRefreshCoordinator", () => {
     const coordinator = createRefreshCoordinator({
       request,
       lock: createStorageRefreshLock({ storage, now: () => clock, id: "tab-us" }),
-      // Each poll frees a second of the fake clock; the other tab lets go after
-      // three of them, which is the whole point of the test.
+      // Each poll frees a second of the fake clock
       wait: async () => {
         waited += 1;
         clock += 1000;
@@ -535,18 +514,14 @@ describe("createRefreshCoordinator", () => {
       },
       maxWaitMs: 500,
       pollMs: 100,
-      // A frozen clock keeps `held()` true and never reaches the deadline, so
-      // only the poll bound can end the wait. Without it this test hangs.
+      // A frozen clock keeps held() true and never reaches the deadline
       now: () => NOW,
     });
 
-    // Wedged, not slow. Rotating anyway is the failure the lock exists to
-    // prevent — two presentations of one family reads as theft and the tenant
-    // revokes every session the customer holds — so this call fails out loud.
+    // Wedged, not slow
     await expect(coordinator.refresh()).rejects.toBeInstanceOf(RefreshLockedError);
     expect(request).not.toHaveBeenCalled();
-    // Two bounded passes, five polls each: the wait before claiming the lock
-    // and the wait after losing the claim. Nothing here is allowed to spin.
+    // Two bounded passes, five polls each
     expect(polls).toBe(10);
     // Nothing was spent: the other tab's record is exactly as it was.
     expect(JSON.parse(storage.map.get("nawy-refresh-lock-v1")!).id).toBe("tab-other");
@@ -568,14 +543,7 @@ describe("createRefreshCoordinator", () => {
     expect(storage.map.has("nawy-refresh-lock-v1")).toBe(false);
   });
 
-  /*
-   * The two tests above inject both the storage and the clock, which is the
-   * only way to make a wedged tab reproducible. This one deliberately uses
-   * neither: the guarantee that matters in a real browser — that two open tabs
-   * never present the same refresh token family at the same time — is a
-   * statement about real `localStorage` and real time, and it would survive a
-   * rewrite that broke exactly that.
-   */
+  // The two tests above inject both the storage and the clock
   it("keeps two real tabs out of one rotation window", async () => {
     const timeline: string[] = [];
 
@@ -597,15 +565,13 @@ describe("createRefreshCoordinator", () => {
 
     expect(first.accessToken).toBe("rotated-access");
     expect(second.accessToken).toBe("rotated-access");
-    // Strictly one after the other — `b` waited for `a` rather than racing it.
+    // Strictly one after the other, b waited for a rather than racing it
     expect(timeline).toEqual(["a:start", "a:end", "b:start", "b:end"]);
     expect(localStorage.getItem("nawy-refresh-lock-v1")).toBeNull();
   });
 });
 
-/* -------------------------------------------------------------------------- */
-/* The authenticated fetch                                                    */
-/* -------------------------------------------------------------------------- */
+// The authenticated fetch
 
 describe("createAuthFetch", () => {
   type Call = { url: string; init: RequestInit };
@@ -624,13 +590,7 @@ describe("createAuthFetch", () => {
 
   const fresh: AccessGrant = { accessToken: "a-1", accessExpiresAt: NOW + 900_000 };
 
-  /**
-   * A refusal the way the API client actually throws one.
-   *
-   * Whether a failed refresh ends the session is decided by the status and the
-   * domain code, not by the message, so a plain `new Error("RefreshToken...")`
-   * would test a different contract than the one the app runs on.
-   */
+  // A refusal the way the API client actually throws one
   function refusal(status: 401 | 409, code: AuthErrorCode): AppError {
     return new AppError({ kind: status === 401 ? "unauthorized" : "conflict", status, code });
   }
@@ -650,8 +610,7 @@ describe("createAuthFetch", () => {
       onSignedOut: signedOut,
       join: (path) => `https://tenant.test${path}`,
       fetchImpl: transport.fetchImpl,
-      // The fixtures are pinned to `NOW`, so the staleness check has to read
-      // the same clock or every grant below looks expired on a real machine.
+      // The fixtures are pinned to NOW, so the staleness check has to read // the same clock
       now: () => NOW,
     });
     return { authFetch, calls: transport.calls, refresh, signedOut };
@@ -717,9 +676,7 @@ describe("createAuthFetch", () => {
   });
 
   it("keeps the session when the retry fails for anything that is not the token", async () => {
-    // The deployed API answers every mediated call with a 500 right now.
-    // Treating that as a dead token would sign every customer out on one bad
-    // minute and then make them sign in again into the same bad minute.
+    // The deployed API answers every mediated call with a 500 right now
     const outage = new AppError({ kind: "server", status: 500, code: null });
     const { authFetch, calls, signedOut } = harness(responder(401), {
       grant: fresh,
@@ -741,8 +698,7 @@ describe("createAuthFetch", () => {
         throw denied;
       },
     });
-    // The real refusal propagates, so the screen can name the case instead of
-    // flattening every failure into one generic message.
+    // The real refusal propagates, so the screen can name the case instead of // flattening
     await expect(authFetch("/api/v1/orders")).rejects.toBe(denied);
     expect(calls).toHaveLength(0);
     expect(signedOut).toHaveBeenCalledTimes(1);
@@ -770,8 +726,7 @@ describe("createAuthFetch", () => {
     });
     await expect(authFetch("/api/v1/orders")).rejects.toBeInstanceOf(RefreshLockedError);
     expect(calls).toHaveLength(0);
-    // A wedged sibling tab is a bad moment too: the customer's own cookie is
-    // untouched, so the next attempt is a retry rather than a new sign-in.
+    // A wedged sibling tab is a bad moment too: the customer's own cookie is // untouched
     expect(signedOut).not.toHaveBeenCalled();
   });
 

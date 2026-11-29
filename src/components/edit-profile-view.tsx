@@ -66,7 +66,7 @@ export function EditProfileView() {
     reader.readAsDataURL(file);
   };
 
-  /** A customer with no photo yet is adding one; a customer with one is replacing it. */
+  // A customer with no photo yet is adding one; a customer with one is replacing it
   const avatarLabel = preview || profile.avatar ? t("تغيير الصورة الشخصية") : t("أضف صورة شخصية");
 
   const submit = async (event: React.FormEvent) => {
@@ -83,9 +83,7 @@ export function EditProfileView() {
     setSaving(true);
     try {
       await completeProfile({ name: name.trim(), email: email.trim() });
-      // The avatar has no API field, so it stays a local presentation choice.
-      // The phone number is server-owned in live mode — `/account/profile` does
-      // not accept it — so only the demo path stores what was typed.
+      // The avatar has no API field, so it stays a local presentation choice
       updateProfile({
         avatar: preview ?? profile.avatar,
         ...(transport === "live" ? {} : { phone: phone.trim() }),

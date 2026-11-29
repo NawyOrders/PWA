@@ -1,17 +1,4 @@
-/**
- * Server-side branding fetch for a resolved tenant.
- *
- * This is intentionally separate from `src/lib/api.ts`: the browser client is
- * allowed to fall back to its stored palette, but the storefront render must
- * know whether the host maps to a tenant before it paints. A 404 is a real
- * answer ("Tenant Not Found"), not a cosmetic failure, so it is reported as
- * its own result instead of being swallowed.
- *
- * Every request is `no-store`: the same process serves every tenant, and a
- * shared cache keyed only by path would hand one restaurant's branding to
- * another. The slug is already in the URL, so even a cache keyed by URL is
- * per-tenant, but `no-store` keeps that guarantee explicit.
- */
+// Server-side branding fetch for a resolved tenant
 
 import type { RestaurantBranding } from "@/lib/api";
 import { sanitizeBranding } from "@/lib/branding";
@@ -26,11 +13,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
-/**
- * The tenant API wraps payloads in `{ statusCode, isSuccess, data, … }`.
- * A raw branding object is accepted too, because older deployments answered
- * without the envelope.
- */
+// The tenant API wraps payloads in { statusCode, isSuccess, data, … }
 function unwrapBranding(body: unknown): RestaurantBranding | null {
   if (!isRecord(body)) return null;
   if (body.isSuccess === false) return null;
@@ -80,9 +63,7 @@ export async function fetchTenantBranding(
 
     return { status: "ok", branding, etag: response.headers.get("ETag") };
   } catch {
-    // The backend may be restarting or unreachable. Branding is not a reason to
-    // crash the storefront; the built-in palette stays and the next request
-    // tries again.
+    // The backend may be restarting or unreachable
     return { status: "unavailable" };
   } finally {
     clearTimeout(timeout);

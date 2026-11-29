@@ -40,7 +40,7 @@ async function request<T>(path: string, init?: RequestInit, authFetch?: AuthFetc
   return envelope.data as T;
 }
 
-/** Shared envelope-unwrapping transport for the storefront's tenant endpoints. */
+// Shared envelope-unwrapping transport for the storefront's tenant endpoints
 export const tenantRequest = request;
 
 function query(values: Record<string, string | number | undefined>): string {
@@ -100,19 +100,13 @@ export const menuApi = {
     ),
 };
 
-/**
- * next/image only optimises hosts listed in `images.remotePatterns`, and one
- * build serves every store, so a tenant's storage host is unknown at build
- * time. Its photos therefore go to the browser as they are — the same way the
- * offer photos already load — while the pictures this app ships stay optimised.
- * The demo hosts below are the ones `next.config.ts` does allow.
- */
+// next/image only optimises hosts listed in images.remotePatterns
 export function bypassImageOptimizer(src?: string | null): boolean {
   if (!src || !/^https?:\/\//i.test(src)) return false;
   return !/^https?:\/\/(?:www\.)?(?:themealdb\.com|images\.unsplash\.com)\//i.test(src);
 }
 
-/** Listing keys are not URLs. The tenant's own storage prefix (from its branding) turns a key into a URL; without one, keep the local placeholder. */
+// Listing keys are not URLs
 export function menuImage(imageKey?: string | null, imageUrl?: string | null): string {
   if (imageUrl) {
     try { return new URL(imageUrl, apiBaseUrl() || window.location.origin).toString(); } catch { return "/images/burger.webp"; }

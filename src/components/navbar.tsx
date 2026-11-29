@@ -44,8 +44,7 @@ export function Navbar() {
             const active =
               link.href === "/" ? pathname === "/" : pathname === link.href || pathname.startsWith(`${link.href}/`);
             const Icon = link.icon;
-            // Account and orders are private: guests get the same login hand-off
-            // the mobile bottom nav uses.
+            // Account and orders are private: guests get the same login hand-off // the mobile
             const needsLogin = !loggedIn && (link.href === "/profile" || link.href === "/orders");
             return (
               <Link

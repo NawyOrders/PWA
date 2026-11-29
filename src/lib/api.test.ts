@@ -36,13 +36,11 @@ import {
 } from "@/lib/api";
 import { translate } from "@/lib/i18n";
 
-/** A host that is obviously not the real one, so a leaked default is loud. */
+// A host that is obviously not the real one, so a leaked default is loud
 const BASE = "https://tenant.test";
 const PHONE = "+201012345678";
 
-/* -------------------------------------------------------------------------- */
-/* Helpers                                                                    */
-/* -------------------------------------------------------------------------- */
+// Helpers
 
 type EnvelopeOptions = { statusCode?: number; isSuccess?: boolean; errors?: unknown };
 
@@ -68,7 +66,7 @@ function jsonResponse(body: string | null, init: { status?: number; headers?: Re
   });
 }
 
-/** `application/problem+json` — the shape the tenant middleware answers with. */
+// application/problem+json, the shape the tenant middleware answers with
 function problemResponse(problem: Record<string, unknown>, status: number) {
   return jsonResponse(JSON.stringify(problem), {
     status,
@@ -76,7 +74,7 @@ function problemResponse(problem: Record<string, unknown>, status: number) {
   });
 }
 
-/** A bare non-JSON answer, which is what the deployed API still returns on a 500. */
+// A bare non-JSON answer, which is what the deployed API still returns on a 500
 function textResponse(body: string, status: number, contentType = "text/html") {
   return new Response(body, { status, headers: { "Content-Type": contentType } });
 }
@@ -122,7 +120,7 @@ function urlsCalled(fetchMock: FetchStub): string[] {
   return fetchMock.mock.calls.map(([url]) => url);
 }
 
-/** The `AppError` a failing call produced, so the assertions can read its fields. */
+// The AppError a failing call produced, so the assertions can read its fields
 async function failureFor(promise: Promise<unknown>): Promise<AppError> {
   const error = await promise.then(
     () => null,
@@ -140,7 +138,7 @@ const challenge = {
   devOtpCode: null,
 };
 
-/** What the BFF hands back after it moved the refresh token into the cookie. */
+// What the BFF hands back after it moved the refresh token into the cookie
 const sessionData = {
   customerId: "c-1",
   phoneNumber: PHONE,
@@ -162,7 +160,7 @@ const refreshedData = {
 
 const brandingData = { tenantId: "t-1", nameAr: "ناوي", primaryColor: "#E8452C" };
 
-/** Serves every endpoint successfully, so one stub can answer a whole flow. */
+// Serves every endpoint successfully, so one stub can answer a whole flow
 function responseFor(url: string): Response {
   if (url.endsWith("/api/auth/otp/request")) return jsonResponse(envelope(challenge));
   if (url.endsWith("/api/v1/auth/otp/request")) return jsonResponse(envelope(challenge));
@@ -174,16 +172,12 @@ function responseFor(url: string): Response {
   throw new Error(`unexpected endpoint: ${url}`);
 }
 
-/* -------------------------------------------------------------------------- */
 
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
-  // Vitest runs with NODE_ENV=test, so a mock flag left set anywhere in this
-  // worker would silently route requestOtp/verifyOtp into the in-process
-  // simulator instead of the stubbed fetch — and the fetch assertions below
-  // would then be asserting nothing. Clear all three, every time.
+  // Vitest runs with NODE_ENV=test, so a mock flag left set anywhere in this // worker
   vi.stubEnv("AUTH_MOCK", "");
   vi.stubEnv("NEXT_PUBLIC_AUTH_MOCK", "");
   vi.stubEnv(TENANT_API_BASE_URL_ENV, "");
@@ -235,9 +229,7 @@ describe("API configuration", () => {
   });
 
   it("has no hardcoded tenant fallback, because one image serves every store", () => {
-    // The old default named the Tahrir tenant. On a multi-tenant storefront that
-    // would quietly point every unknown host at one restaurant, so the only safe
-    // default is "not configured".
+    // The old default named the Tahrir tenant
     expect(DEFAULT_TENANT_API_BASE_URL).toBe("");
   });
 
@@ -358,7 +350,7 @@ describe("normalizeEgyptianPhone", () => {
 
 describe("isUsablePhone", () => {
   it("spends an SMS only on a number the backend would accept", () => {
-    // The contract takes 8–15 digits after the "+".
+    // The contract takes 8, 15 digits after the "+"
     expect(isUsablePhone(normalizeEgyptianPhone("01012345678"))).toBe(true);
     expect(isUsablePhone(normalizeEgyptianPhone("+201012345678"))).toBe(true);
     expect(isUsablePhone("+12345678")).toBe(true);
@@ -454,7 +446,7 @@ describe("requestOtp", () => {
     stubFetch(() => jsonResponse(envelope({ ...challenge, expiresInSeconds: 120.9 })));
     await expect(requestOtp({ phoneNumber: PHONE })).resolves.toMatchObject({ expiresInSeconds: 120 });
 
-    // A negative or fractional lifetime would break every countdown built on it.
+    // A negative or fractional lifetime would break every countdown built on it
     stubFetch(() => jsonResponse(envelope({ ...challenge, expiresInSeconds: -30.7 })));
     await expect(requestOtp({ phoneNumber: PHONE })).resolves.toMatchObject({ expiresInSeconds: 0 });
 
@@ -470,7 +462,7 @@ describe("requestOtp", () => {
   it("passes a development code through and turns an unusable one into null", async () => {
     vi.stubEnv(TENANT_API_BASE_URL_ENV, BASE);
 
-    // A Development tenant exposes the code; the screen has to be able to show it.
+    // A Development tenant exposes the code; the screen has to be able to show it
     stubFetch(() => jsonResponse(envelope({ ...challenge, devOtpCode: "246810" })));
     await expect(requestOtp({ phoneNumber: PHONE })).resolves.toMatchObject({ devOtpCode: "246810" });
 
@@ -579,8 +571,7 @@ describe("verifyOtp", () => {
     await verifyOtp({ challengeId: "ch-1", code: " 123456 ", fullName: "  Nawy Guest  " });
     expect(jsonOf(fetchMock.mock.calls[0]?.[1])).toEqual({ challengeId: "ch-1", code: "123456" });
 
-    // A blank or oversized name must not leak into a request the contract has
-    // no field for.
+    // A blank or oversized name must not leak into a request the contract has // no field
     await verifyOtp({ challengeId: "ch-1", code: "123456", fullName: "م".repeat(250) });
     expect(jsonOf(fetchMock.mock.calls[1]?.[1])).toEqual({ challengeId: "ch-1", code: "123456" });
     expect(tenantHeaderViolations(fetchMock)).toEqual([]);
@@ -602,11 +593,7 @@ describe("verifyOtp", () => {
     });
   });
 
-  /**
-   * A session answer carrying a name in whichever shape the build sends.
-   * `fullName` is removed rather than blanked when the caller did not name it,
-   * because that is what the deployed swagger's answer actually looks like.
-   */
+  // A session answer carrying a name in whichever shape the build sends
   function namedSession(name: Record<string, unknown>): Record<string, unknown> {
     const answer: Record<string, unknown> = { ...sessionData, ...name };
     if (!("fullName" in name)) delete answer.fullName;
@@ -615,9 +602,7 @@ describe("verifyOtp", () => {
 
   it("reads the name the deployed build sends instead of signing everybody in nameless", async () => {
     vi.stubEnv(TENANT_API_BASE_URL_ENV, BASE);
-    // The deployed `/otp/verify` answers `firstName`/`lastName`; the guide
-    // documents `fullName`. Reading only the guide's field would greet every
-    // customer with an empty name.
+    // The deployed /otp/verify answers firstName/lastName; the guide // documents fullName
     stubFetch(() => jsonResponse(envelope(namedSession({ firstName: "Ahmed", lastName: "Mohamed" }))));
 
     const session = await verifyOtp({ challengeId: "ch-1", code: "123456" });
@@ -676,9 +661,7 @@ describe("verifyOtp", () => {
   });
 
   it("refuses a session it cannot put an expiry on", async () => {
-    // A success with no usable `expiresIn` or `expiresAtUtc` reads as stale the
-    // immediately, and again after that — against the tenant-wide limiter every
-    // customer shares. One honest failure beats that loop.
+    // A success with no usable expiresIn or expiresAtUtc reads as stale the // immediately
     vi.stubEnv(TENANT_API_BASE_URL_ENV, BASE);
     stubFetch(() => jsonResponse(envelope({ accessToken: "access-1", expiresIn: "nope" })));
 
@@ -717,8 +700,7 @@ describe("verifyOtp", () => {
       retryAfterSeconds: null,
     });
     expect(apiErrorFieldTarget(error)).toBe("phone");
-    // The customer gets the field's own sentence, not the generic one: a body
-    // that only names `PhoneNumber` says more than `Validation.Failed` does.
+    // The customer gets the field's own sentence, not the generic one
     expect(apiErrorMessageKey(error)).toBe(AUTH_FIELD_MESSAGES.PhoneNumber);
   });
 });
@@ -752,8 +734,7 @@ describe("refreshSession, revokeSession and attachStoredRefresh", () => {
     await expect(refreshSession()).resolves.toEqual({
       accessToken: "a",
       tokenType: "Bearer",
-      // No `expiresIn` of its own, so the timestamp is the whole answer — and a
-      // refresh lifetime that is not a string is not one the app will believe.
+      // No expiresIn of its own, so the timestamp is the whole answer
       expiresIn: 0,
       expiresAtUtc: "2026-11-05T11:00:00Z",
       refreshTokenExpiresAtUtc: null,
@@ -844,9 +825,7 @@ describe("refreshSession, revokeSession and attachStoredRefresh", () => {
     vi.stubEnv("NEXT_PUBLIC_AUTH_MOCK", "true");
     const fetchMock = stubFetch(() => new Response(null, { status: 204 }));
 
-    // The simulator keeps its own in-memory jar and never reads a cookie, so
-    // posting a legacy token would forward a live-shaped body to the real
-    // tenant host from a mode that promises not to touch the network.
+    // The simulator keeps its own in-memory jar and never reads a cookie
     await expect(attachStoredRefresh("legacy-refresh")).resolves.toBeUndefined();
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -884,9 +863,7 @@ describe("fetchBranding", () => {
 describe("routing over the whole flow", () => {
   it("keeps every auth call on the app server and only branding on the tenant host", async () => {
     vi.stubEnv(TENANT_API_BASE_URL_ENV, BASE);
-    // The retired tenant env names must change nothing: the tenant comes from
-    // the request host, so even a deploy that still sets them sends no header
-    // and no body field naming the tenant anywhere.
+    // The retired tenant env names must change nothing
     vi.stubEnv("NEXT_PUBLIC_TENANT_ID", "nawy");
     vi.stubEnv("TENANT_ID", "nawy");
     const fetchMock = stubFetch((url) => responseFor(url));
@@ -906,13 +883,10 @@ describe("routing over the whole flow", () => {
       "/api/auth/session",
       `${BASE}/api/v1/Branding`,
     ]);
-    // The tenant comes from the request host; a header that disagrees with it is
-    // a documented 400, so none is ever sent — on any endpoint.
+    // The tenant comes from the request host
     expect(tenantHeaderViolations(fetchMock)).toEqual([]);
     expect(tenantBodyViolations(fetchMock)).toEqual([]);
-    // None of these calls carries a bearer token, so none may send an
-    // Authorization header: the BFF hops authenticate with the httpOnly cookie
-    // and the anonymous ones need no credential at all.
+    // None of these calls carries a bearer token
     for (const [, init] of fetchMock.mock.calls) {
       expect(sentHeaders(init)).not.toHaveProperty("Authorization");
     }
@@ -948,7 +922,7 @@ describe("failure mapping", () => {
     expect(error).toMatchObject({ kind: "server", status: 500, code: null, fieldErrors: {}, retryAfterSeconds: null });
     const message = apiErrorMessageKey(error);
     expect(message).toBe("حصل مشكلة في السيرفر، جرب تاني");
-    // No exception type, no stack, no English server text reaches the customer.
+    // No exception type, no stack, no English server text reaches the customer
     expect(message).not.toMatch(/[A-Za-z]/);
   });
 
@@ -991,8 +965,7 @@ describe("failure mapping", () => {
     stubFetch(() => problemResponse({ status: 400, title: "Tenant Configuration Conflicting" }, 400));
     expect(await failureFor(fetchBranding())).toMatchObject({ kind: "validation", code: "Tenant.Conflicting" });
 
-    // Any 401 the tenant middleware cannot resolve the host for is the same
-    // failure for the customer, whatever the title said.
+    // Any 401 the tenant middleware cannot resolve the host for is the same // failure for
     stubFetch(() => problemResponse({ status: 401, title: "Unauthorized" }, 401));
     expect(await failureFor(fetchBranding())).toMatchObject({ kind: "unauthorized", code: "Tenant.Unresolved" });
   });
@@ -1003,8 +976,7 @@ describe("failure mapping", () => {
     stubFetch(() => problemResponse({ status: 404, title: "Resource Missing", detail: "nothing here" }, 404));
     expect(await failureFor(fetchBranding())).toMatchObject({ code: "Tenant.NotFound", kind: "notFound" });
 
-    // A conflict about the tenant configuration is still a conflict about it,
-    // whatever status the middleware wrapped it in.
+    // A conflict about the tenant configuration is still a conflict about it
     stubFetch(() => problemResponse({ status: 409, title: "Tenant Configuration Ambiguous" }, 409));
     expect(await failureFor(fetchBranding())).toMatchObject({ code: "Tenant.Conflicting", kind: "conflict" });
   });
@@ -1015,8 +987,7 @@ describe("failure mapping", () => {
 
     expect(await failureFor(fetchBranding())).toMatchObject({ code: "Tenant.NotFound", kind: "notFound" });
 
-    // ASP.NET also sends `type` where the title would be; the shape still is a
-    // problem, and an envelope it is not.
+    // ASP.NET also sends type where the title would be; the shape still is a // problem
     stubFetch(() =>
       jsonResponse(JSON.stringify({ status: 404, type: "https://errors.nawyorders.com/tenant-unknown" }), { status: 404 }),
     );
@@ -1164,7 +1135,7 @@ describe("failure mapping", () => {
     const quiet = new AppError({ kind: "rateLimited", status: 429, code: "RateLimit.Exceeded" });
     expect(retryBackoffSeconds(quiet)).toBe(30);
     expect(retryBackoffSeconds(quiet, 15)).toBe(15);
-    // A zero default would mean an instant retry storm onto the same limiter.
+    // A zero default would mean an instant retry storm onto the same limiter
     expect(retryBackoffSeconds(quiet, 0)).toBe(1);
     expect(retryBackoffSeconds(new AppError({ kind: "server", status: 500, retryAfterSeconds: 90 }))).toBeNull();
     expect(retryBackoffSeconds(new Error("not an API failure"))).toBeNull();
@@ -1201,28 +1172,23 @@ describe("authMock transport selection in the endpoints", () => {
 
 describe("isFatalRefreshError", () => {
   it("signs the customer out only when the token family is really gone", () => {
-    // A 401 from `/refresh` is the guide's hard rule: expired, revoked or reuse
-    // detected all mean the same thing — there is no session left to keep.
+    // A 401 from /refresh is the guide's hard rule: expired
     expect(isFatalRefreshError(new AppError({ kind: "unauthorized", status: 401 }))).toBe(true);
     expect(isFatalRefreshError(new AppError({ kind: "unauthorized", status: 401, code: "RefreshToken.Expired" }))).toBe(true);
     expect(isFatalRefreshError(new AppError({ kind: "unauthorized", status: 401, code: "Tenant.Unresolved" }))).toBe(true);
-    // A 409 that names a refresh token is the reuse-detection answer, which is
-    // just as final as the 401.
+    // A 409 that names a refresh token is the reuse-detection answer
     expect(isFatalRefreshError(new AppError({ kind: "conflict", status: 409, code: "RefreshToken.CompromisedReuse" }))).toBe(true);
     expect(isFatalRefreshError(new AppError({ kind: "conflict", status: 409, code: "RefreshToken.AlreadyRevoked" }))).toBe(true);
   });
 
   it("keeps a recoverable failure from logging anybody out", () => {
-    // Everything below is a bad minute, not a dead session. Treating it as fatal
-    // would sign the customer out on a lift ride and spend the tenant's shared
-    // limiter re-authenticating them.
+    // Everything below is a bad minute, not a dead session
     expect(isFatalRefreshError(new AppError({ kind: "offline", status: 0 }))).toBe(false);
     expect(isFatalRefreshError(new AppError({ kind: "timeout", status: 0 }))).toBe(false);
     expect(isFatalRefreshError(new AppError({ kind: "server", status: 500 }))).toBe(false);
     expect(isFatalRefreshError(new AppError({ kind: "rateLimited", status: 429, retryAfterSeconds: 30 }))).toBe(false);
     expect(isFatalRefreshError(new AppError({ kind: "notFound", status: 404, code: "Tenant.NotFound" }))).toBe(false);
-    // A 409 about something else — an OTP, a customer — says nothing about the
-    // refresh token, so the prefix check is what keeps it out.
+    // A 409 about something else, an OTP, a customer
     expect(isFatalRefreshError(new AppError({ kind: "conflict", status: 409, code: "Customer.OtpAlreadyUsed" }))).toBe(false);
     expect(isFatalRefreshError(new AppError({ kind: "conflict", status: 409 }))).toBe(false);
     expect(isFatalRefreshError(new Error("socket hang up"))).toBe(false);
@@ -1250,8 +1216,7 @@ describe("the cold-start tenant retry", () => {
       `${BASE}/api/v1/Branding`,
       `${BASE}/api/v1/Branding`,
     ]);
-    // The second ask is the same anonymous request: no tenant header, no
-    // tenant field in the body, and nothing the first attempt changed.
+    // The second ask is the same anonymous request: no tenant header
     expect(tenantHeaderViolations(fetchMock)).toEqual([]);
     expect(tenantBodyViolations(fetchMock)).toEqual([]);
     expect(fetchMock.mock.calls[1]?.[1]?.method).toBe(fetchMock.mock.calls[0]?.[1]?.method);
@@ -1294,8 +1259,7 @@ describe("the cold-start tenant retry", () => {
       ),
     );
 
-    // A 404 about a phone is the registration offer, not a cold cache. Retrying
-    // it would only ask the same question twice and still end at the same place.
+    // A 404 about a phone is the registration offer, not a cold cache
     expect(await failureFor(fetchBranding())).toMatchObject({
       code: "Customer.NotFoundByPhone",
     });
@@ -1347,8 +1311,7 @@ describe("the cold-start tenant retry", () => {
     vi.stubEnv(TENANT_API_BASE_URL_ENV, BASE);
     vi.useFakeTimers();
     const fetchMock = stubFetch(() => {
-      // The first attempt ate the whole budget answering cold. There is no time
-      // left for a second one, and the lock TTL is sized from that same budget.
+      // The first attempt ate the whole budget answering cold
       vi.advanceTimersByTime(REQUEST_TIMEOUT_MS);
       return tenantProblem(404, "Tenant Not Found");
     });
@@ -1434,9 +1397,7 @@ describe("forwardToTenant", () => {
 
   it("gives a cold tenant cache one second chance and relays the answer that worked", async () => {
     vi.stubEnv(TENANT_API_BASE_URL_ENV, BASE);
-    // The first request after a backend restart can land before the host has
-    // been mapped. The guide's rule is one retry, and the BFF owns it here so
-    // all four routes get it from the same place.
+    // The first request after a backend restart can land before the host has // been mapped
     const session = envelopeObj({ ...sessionData, refreshToken: "refresh-1" });
     let calls = 0;
     const fetchMock = stubFetch(() => {
@@ -1452,13 +1413,11 @@ describe("forwardToTenant", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(urlsCalled(fetchMock)).toEqual([`${BASE}/api/v1/auth/otp/verify`, `${BASE}/api/v1/auth/otp/verify`]);
-    // The retry is the same request, not a modified one: no tenant header, no
-    // tenant field, and the code is not consumed by a question nobody answered.
+    // The retry is the same request, not a modified one: no tenant header
     expect(jsonOf(fetchMock.mock.calls[1]?.[1])).toEqual(jsonOf(fetchMock.mock.calls[0]?.[1]));
     expect(tenantHeaderViolations(fetchMock)).toEqual([]);
     expect(tenantBodyViolations(fetchMock)).toEqual([]);
-    // The forwarder stays a dumb relay: stripping the refresh token is the
-    // route's job, and a test that expected it here would hide a leak.
+    // The forwarder stays a dumb relay: stripping the refresh token is the // route's job
     expect(relayed).toEqual({ status: 200, contentType: "application/json", body: session, retryAfterSeconds: null });
   });
 
@@ -1501,8 +1460,7 @@ describe("forwardToTenant", () => {
           }),
           { status: 401 },
         ),
-      // The deployed 500 is a missing database credential. Asking again cannot
-      // configure it, and the stack trace must reach the log, not a second ask.
+      // The deployed 500 is a missing database credential
       () => textResponse("Database credential 'Database:MasterUser' is not configured.", 500, "text/plain"),
       () => jsonResponse(envelope(null, { statusCode: 409, isSuccess: false, errors: { "RefreshToken.AlreadyRevoked": "gone" } }), { status: 409 }),
     ];
@@ -1525,16 +1483,14 @@ describe("forwardToTenant", () => {
 
     const relayed = await forwardToTenant("/api/v1/auth/refresh", { body: { refreshToken: "r-1" } });
 
-    // The cross-tab lock's TTL is sized from REQUEST_TIMEOUT_MS. A retry with
-    // its own fresh budget would let this forwarder outlive the lock guarding
-    // the very rotation it is performing.
+    // The cross-tab lock's TTL is sized from REQUEST_TIMEOUT_MS
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(relayed.status).toBe(404);
   });
 });
 
 describe("apiErrorMessageKey", () => {
-  /** Every code the integration guide documents, as of the current contract. */
+  // Every code the integration guide documents, as of the current contract
   const CATALOG: AuthErrorCode[] = [
     "Tenant.Unresolved",
     "Tenant.Conflicting",
@@ -1583,8 +1539,7 @@ describe("apiErrorMessageKey", () => {
       const message = apiErrorMessageKey(error);
       expect(message, code).toBe(AUTH_ERROR_MESSAGES[code]);
       expect(message).not.toContain(code);
-      // Arabic copy carries no ASCII letters at all, so nothing from the server
-      // — not a code, not an exception type, not a stack frame — can be in it.
+      // Arabic copy carries no ASCII letters at all, so nothing from the server //
       expect(message).not.toMatch(/[A-Za-z]/);
     }
   });
@@ -1616,16 +1571,13 @@ describe("apiErrorMessageKey", () => {
   });
 
   it("does not trust a camelCase key the contract never used", () => {
-    // The API's validation dictionary is written in PascalCase C# property
-    // names; a camelCase one is not a key this client was told about, so the
-    // customer gets the honest "the request is wrong" sentence instead.
+    // The API's validation dictionary is written in PascalCase C# property // names
     const error = new AppError({ kind: "validation", status: 422, fieldErrors: { phoneNumber: "x" } });
     expect(apiErrorMessageKey(error)).toBe(AUTH_ERROR_MESSAGES["Validation.Failed"]);
   });
 
   it("lets a domain code win over the field message, because the code is what names the action", () => {
-    // `Customer.OtpExpired` already tells the customer what to do next; a
-    // `Code` key riding along with it must not downgrade it to a field sentence.
+    // Customer.OtpExpired already tells the customer what to do next
     const expired = new AppError({
       kind: "validation",
       status: 422,
@@ -1634,8 +1586,7 @@ describe("apiErrorMessageKey", () => {
     });
     expect(apiErrorMessageKey(expired)).toBe(AUTH_ERROR_MESSAGES["Customer.OtpExpired"]);
 
-    // A field key the catalog does not know leaks nothing: `Validation.Failed`
-    // stays the generic sentence, and nothing gets highlighted on the form.
+    // A field key the catalog does not know leaks nothing
     const unknown = new AppError({
       kind: "validation",
       status: 422,
@@ -1647,8 +1598,7 @@ describe("apiErrorMessageKey", () => {
   });
 
   it("reads a bare status as the tenant problem it documents", () => {
-    // Tenant-resolution failures arrive as ProblemDetails with no code the
-    // client can read, so the status is all there is to go on.
+    // Tenant-resolution failures arrive as ProblemDetails with no code the // client can
     expect(apiErrorMessageKey(new AppError({ kind: "notFound", status: 404 }))).toBe(AUTH_ERROR_MESSAGES["Tenant.NotFound"]);
     expect(apiErrorMessageKey(new AppError({ kind: "unauthorized", status: 400 }))).toBe(AUTH_ERROR_MESSAGES["Tenant.Unresolved"]);
     expect(
@@ -1657,12 +1607,11 @@ describe("apiErrorMessageKey", () => {
     expect(
       apiErrorMessageKey(new AppError({ kind: "notFound", status: 404, problemDetail: "the subdomain is unknown" })),
     ).toBe(AUTH_ERROR_MESSAGES["Tenant.NotFound"]);
-    // A 404 that is not a tenant problem still has to say something in Arabic.
+    // A 404 that is not a tenant problem still has to say something in Arabic
     expect(apiErrorMessageKey(new AppError({ kind: "server", status: 404, problemDetail: "disk full" }))).toBe(
       "حصل مشكلة في السيرفر، جرب تاني",
     );
-    // A tenant problem the middleware reported with a server kind is still the
-    // store being missing, not a configuration conflict.
+    // A tenant problem the middleware reported with a server kind is still the // store
     expect(
       apiErrorMessageKey(new AppError({ kind: "server", status: 404, problemDetail: "Tenant host not mapped" })),
     ).toBe(AUTH_ERROR_MESSAGES["Tenant.NotFound"]);
@@ -1686,8 +1635,7 @@ describe("apiErrorMessageKey", () => {
   });
 
   it("falls back to the kind message for a dotted key it has never seen", () => {
-    // A domain-shaped key is not a validation field, so it cannot point the
-    // customer at an input; the generic sentence is the honest answer.
+    // A domain-shaped key is not a validation field
     const error = new AppError({ kind: "validation", status: 0, fieldErrors: { "Some.Future": "raw server text" } });
     expect(apiErrorMessageKey(error)).toBe(AUTH_ERROR_MESSAGES["Validation.Failed"]);
   });

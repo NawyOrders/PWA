@@ -4,13 +4,7 @@ import { brandingLogoUrl, brandingFaviconUrl, brandingName } from "@/lib/brandin
 import { fetchTenantBranding } from "@/lib/tenant-branding";
 import { tenantApiBaseUrl, tenantSlugFromHost } from "@/lib/tenant";
 
-/**
- * Root route fallback, branded per tenant like the manifest and the tab icon:
- * the same loader answers with that restaurant's own logo and name, and the
- * Nawy Orders mark only when there is no tenant or branding is unavailable.
- * It must stay free of AppProvider context because the global error route
- * renders this segment without the provider tree.
- */
+// Root route fallback, branded per tenant like the manifest and the tab icon
 export default async function Loading() {
   const requestHeaders = await headers();
   const host = requestHeaders.get("host");

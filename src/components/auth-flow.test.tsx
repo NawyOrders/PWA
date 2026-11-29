@@ -14,16 +14,7 @@ import { loginHref } from "@/lib/routes";
 import { storageKeys } from "@/lib/storage";
 import { renderApp } from "@/test/render";
 
-/**
- * The whole customer journey with nothing stubbed but the network.
- *
- * `AUTH_MOCK` puts the app on the contract simulator, so every screen, the
- * provider, the session store and the route guard run exactly as they do
- * against the tenant API — only the HTTP hop is replaced. The customer here is
- * played by `userEvent`, not by calling internals: the code is read off the
- * popup the way it is read off an SMS, and the boxes are typed one digit at a
- * time.
- */
+// The whole customer journey with nothing stubbed but the network
 
 const nav = vi.hoisted(() => ({
   pathname: "/login",
@@ -78,7 +69,7 @@ type Call = {
 const PHONE = MOCK_TEST_PHONES.newCustomer;
 const NAME = "مينا جويدي";
 
-/** An authenticated call needs an answer; what is under test is how it was asked. */
+// An authenticated call needs an answer; what is under test is how it was asked
 function stubNetwork() {
   const calls: Call[] = [];
   vi.stubGlobal(
@@ -146,11 +137,7 @@ function FlowProbe() {
   );
 }
 
-/**
- * The real chrome around the real screens, with the router replaced by a
- * pathname the app itself moves. `/login` shows the form; anything else stands
- * in for a protected page, so the guard is exercised rather than quoted.
- */
+// The real chrome around the real screens
 function Flow({ mode = "Registration" }: { mode?: "Login" | "Registration" }) {
   const [pathname, setPathname] = useState("/login");
   nav.pathname = pathname;
@@ -171,7 +158,7 @@ function Flow({ mode = "Registration" }: { mode?: "Login" | "Registration" }) {
   );
 }
 
-/** The code is read off the popup, then the popup is closed like a customer would. */
+// The code is read off the popup, then the popup is closed like a customer would
 async function readCodeFromThePopup(): Promise<string> {
   const dialog = await screen.findByRole("dialog");
   const code = within(dialog).getByText(/^\d{6}$/).textContent ?? "";
@@ -180,13 +167,7 @@ async function readCodeFromThePopup(): Promise<string> {
   return code;
 }
 
-/**
- * Types a code the way a phone does: one digit at a time, no submit click.
- *
- * The boxes are not read back afterwards on purpose — six digits trigger the
- * submit, and a rejected code clears them again, so the only honest statement
- * about what the customer typed is the API call it produced.
- */
+// Types a code the way a phone does: one digit at a time, no submit click
 async function typeCode(code: string): Promise<void> {
   const boxes = code.split("").map((_, index) => box(index + 1));
   await userEvent.click(boxes[0]!);
@@ -216,7 +197,7 @@ function sessionLine(): {
 const ordersCalls = (calls: Call[]) =>
   calls.filter((call) => call.url.includes("/api/v1/orders"));
 
-/** What the account screens read: the history and balance owned by this visit. */
+// What the account screens read: the history and balance owned by this visit
 function accountLine(): {
   favorites: string[];
   orderIds: string[];
@@ -269,8 +250,7 @@ describe("the OTP login journey, in mock mode", () => {
     expect(sessionLine().status).toBe("active");
     expect(sessionLine().phone).toBe(PHONE);
 
-    // The name the customer typed is the account the backend made, and the only
-    // thing storage ever holds is that identity: no token of either kind.
+    // The name the customer typed is the account the backend made
     const stored = JSON.parse(
       String(localStorage.getItem(storageKeys.session)),
     ) as Record<string, unknown>;
@@ -283,8 +263,7 @@ describe("the OTP login journey, in mock mode", () => {
     ]);
     expect(JSON.stringify(stored)).not.toMatch(/token/i);
 
-    // 4. An ordinary authenticated call carries the bearer token, no cookie and
-    //    no tenant header — the host is the tenant's, and that is the backend's job.
+    // 4
     await userEvent.click(screen.getByRole("button", { name: "probe fetch" }));
     await waitFor(() => expect(ordersCalls(calls)).toHaveLength(1));
     expect(ordersCalls(calls)[0]?.headers.get("Authorization")).toMatch(
@@ -293,8 +272,7 @@ describe("the OTP login journey, in mock mode", () => {
     expect(ordersCalls(calls)[0]?.headers.has("X-Tenant-Id")).toBe(false);
     const firstToken = ordersCalls(calls)[0]?.headers.get("Authorization");
 
-    // 5. Let the access token run into its refresh window, then call again. The
-    //    customer does nothing, and the token underneath changes anyway.
+    // 5
     vi.setSystemTime(Date.now() + (3600 - 30) * 1000);
     const beforeRotation = authMock.peekCookie();
     await userEvent.click(screen.getByRole("button", { name: "probe fetch" }));
@@ -306,18 +284,15 @@ describe("the OTP login journey, in mock mode", () => {
       firstToken,
     );
     expect(authMock.peekCookie()).not.toBe(beforeRotation);
-    // Rotation stayed the cookie's business: no page request carried a token.
+    // Rotation stayed the cookie's business: no page request carried a token
     expect(JSON.stringify(calls.map((call) => call.body))).not.toMatch(
       /refreshToken/,
     );
 
-    // 6. Logout revokes upstream and clears locally, and the guard puts the
-    //    customer back on the form with the return path intact.
+    // 6
     await userEvent.click(screen.getByRole("button", { name: "probe logout" }));
     await waitFor(() => expect(authMock.peekCookie()).toBeNull());
-    // The guard, not the logout button, is what ends the visit: as soon as the
-    // session is gone the protected page comes down and the form is back with
-    // the return path, so pressing back returns the customer to where they were.
+    // The guard, not the logout button, is what ends the visit
     await waitFor(() =>
       expect(screen.queryByText("protected content")).not.toBeInTheDocument(),
     );
@@ -327,8 +302,7 @@ describe("the OTP login journey, in mock mode", () => {
     await waitFor(() =>
       expect(screen.getByLabelText("رقم الموبايل")).toBeInTheDocument(),
     );
-    // Storage is written empty rather than deleted, and an empty session is
-    // literally `null`: no identity, so nothing that could half-restore later.
+    // Storage is written empty rather than deleted
     expect(
       JSON.parse(String(localStorage.getItem(storageKeys.session))),
     ).toBeNull();
@@ -336,7 +310,7 @@ describe("the OTP login journey, in mock mode", () => {
 
   it("signs a returning customer in with a phone number alone", async () => {
     stubNetwork();
-    // Seed the account the way a first order would have, through the API alone.
+    // Seed the account the way a first order would have, through the API alone
     const seeded = await authMock.requestOtp({
       phoneNumber: PHONE,
       purpose: "Registration",
@@ -359,8 +333,7 @@ describe("the OTP login journey, in mock mode", () => {
       expect(screen.getByText("protected content")).toBeInTheDocument(),
     );
     expect(sessionLine().phone).toBe(PHONE);
-    // The name on the account came back from the API, not from a field the
-    // customer had to fill: `Login` asks for a phone and nothing else.
+    // The name on the account came back from the API
     expect(sessionLine().name).toBe(NAME);
     // The form is gone, so a spent challenge cannot be typed into again.
     expect(
@@ -380,11 +353,9 @@ describe("the OTP login journey, in mock mode", () => {
     const code = await readCodeFromThePopup();
     await typeCode(code);
 
-    // Nobody owns that number, so the API answers 404 and the screen changes
-    // its own question instead of reporting a failure.
+    // Nobody owns that number, so the API answers 404 and the screen changes // its own
     expect(await screen.findByText("أنشئ حساب جديد")).toBeInTheDocument();
-    // Two things are said at once and both are true: the number has no account,
-    // and the field the new question needs is the name.
+    // Two things are said at once and both are true: the number has no account
     const alerts = screen
       .getAllByRole("alert")
       .map((element) => element.textContent);
@@ -393,17 +364,14 @@ describe("the OTP login journey, in mock mode", () => {
     expect(
       (screen.getByLabelText("رقم الموبايل") as HTMLInputElement).value,
     ).toBe(MOCK_TEST_PHONES.unknown);
-    // The dead challenge is retired: the boxes go back to waiting for a new
-    // code rather than offering the spent one for another try.
+    // The dead challenge is retired: the boxes go back to waiting for a new // code rather
     await waitFor(() => expect(box(1)).toBeDisabled());
     expect(screen.getByRole("button", { name: "إرسال" })).toBeEnabled();
     expect(screen.queryByText("protected content")).not.toBeInTheDocument();
   }, 30_000);
 });
 
-/* -------------------------------------------------------------------------- */
-/* The registered name is the name the device answers with                    */
-/* -------------------------------------------------------------------------- */
+// The registered name is the name the device answers with
 
 /** What the account screen reads: the profile the provider persisted. */
 function storedProfile(): {
@@ -442,16 +410,14 @@ describe("the registered name outlives the visit, in mock mode", () => {
     );
     await waitFor(() => expect(storedProfile().name).toBe(seedProfile.name));
 
-    // 3. …and a fresh page load starts from storage alone. The login question
-    //    is a phone number only: no name field to retype anything into.
+    // 3
     firstVisit.unmount();
     renderApp(<Flow mode="Login" />);
     await userEvent.type(screen.getByLabelText("رقم الموبايل"), PHONE);
     await userEvent.click(screen.getByRole("button", { name: "إرسال" }));
     await typeCode(await readCodeFromThePopup());
 
-    // 4. The session and the visible profile both carry the registered name —
-    //    the same person who registered, not the seeded demo identity.
+    // 4
     await waitFor(() =>
       expect(screen.getByText("protected content")).toBeInTheDocument(),
     );
@@ -465,7 +431,7 @@ describe("the registered name outlives the visit, in mock mode", () => {
 describe("the customer's own history outlives the visit, in mock mode", () => {
   it("answers the next login with the favorites and orders that phone saved", async () => {
     stubNetwork();
-    // The customer has something in the basket to order: a fresh device starts empty.
+    // The customer has something in the basket to order: a fresh device starts empty
     localStorage.setItem(storageKeys.cart, JSON.stringify(seedCart));
     const firstVisit = renderApp(<Flow />);
 
@@ -477,8 +443,7 @@ describe("the customer's own history outlives the visit, in mock mode", () => {
       expect(screen.getByText("protected content")).toBeInTheDocument(),
     );
 
-    // A customer who just registered has saved nothing: no seeded history, and
-    // no balance copied off the demo identity.
+    // A customer who just registered has saved nothing: no seeded history
     await waitFor(() =>
       expect(accountLine()).toEqual({ favorites: [], orderIds: [], points: 0 }),
     );
@@ -526,8 +491,7 @@ describe("the customer's own history outlives the visit, in mock mode", () => {
       expect(screen.getByText("protected content")).toBeInTheDocument(),
     );
 
-    // The number that verified owns the history: the same favorites, the same
-    // order, and the same registered name — not the seeded demo account.
+    // The number that verified owns the history: the same favorites, the same // order
     await waitFor(() =>
       expect(accountLine()).toEqual({
         favorites: ["beef-burger"],
@@ -542,8 +506,7 @@ describe("the customer's own history outlives the visit, in mock mode", () => {
 
 describe("the registered name outlives the visit, in demo mode", () => {
   beforeEach(() => {
-    // No simulator and no backend: the app is its own gateway, exactly like a
-    // deploy that configured nothing.
+    // No simulator and no backend: the app is its own gateway
     vi.stubEnv("NEXT_PUBLIC_AUTH_MOCK", "false");
     vi.stubEnv("NEXT_PUBLIC_TENANT_API_BASE_URL", "");
     vi.stubEnv("TENANT_API_BASE_URL", "");
@@ -585,8 +548,7 @@ describe("the registered name outlives the visit, in demo mode", () => {
     renderApp(<Flow mode="Login" />);
     await loginWithPhone("01012345678");
 
-    // The demo has no session payload, so the profile is the account: it must
-    // answer with the name the customer registered, on the normalised phone.
+    // The demo has no session payload, so the profile is the account
     await waitFor(() => expect(sessionLine().loggedIn).toBe(true));
     await waitFor(() => expect(storedProfile().name).toBe(NAME));
     expect(storedProfile().phone).toBe("+201012345678");
@@ -606,21 +568,18 @@ describe("the registered name outlives the visit, in demo mode", () => {
         avatar: "data:image/png;base64,AAAA",
       }),
     );
-    // The session ends without the shared-device reset: the flag is gone but
-    // the profile is still on the device. (A logout would wipe the profile as
-    // well, hiding exactly the state this fallback has to answer.)
+    // The session ends without the shared-device reset
     localStorage.setItem(storageKeys.auth, "false");
 
     firstVisit.unmount();
     renderApp(<Flow mode="Login" />);
-    // A second person picks up the device and signs in with their own number,
-    // no name typed: they must not inherit the first person's identity.
+    // A second person picks up the device and signs in with their own number
     await loginWithPhone("01198765432");
 
     await waitFor(() => expect(storedProfile().phone).toBe("+201198765432"));
     expect(storedProfile().name).toBe(seedProfile.name);
     expect(storedProfile().avatar).toBe("");
-    // The first customer is untouched: their own next login still finds them.
+    // The first customer is untouched: their own next login still finds them
     expect(localCustomer("+201012345678")?.fullName).toBe(NAME);
   }, 30_000);
 
@@ -630,8 +589,7 @@ describe("the registered name outlives the visit, in demo mode", () => {
     await loginWithPhone("01012345678");
     expect(localCustomer("+201012345678")).toBeNull();
     await waitFor(() => expect(storedProfile().phone).toBe("+201012345678"));
-    // Then the customer edits their name on the account screen, and the
-    // session ends leaving that edited profile on the device.
+    // Then the customer edits their name on the account screen
     localStorage.setItem(
       storageKeys.profile,
       JSON.stringify({ ...storedProfile(), name: "اسم معدل" }),
@@ -642,20 +600,18 @@ describe("the registered name outlives the visit, in demo mode", () => {
     renderApp(<Flow mode="Login" />);
     await loginWithPhone("01012345678");
 
-    // Nothing registered overrides it, and the device profile already belongs
-    // to this phone, so the edited name is what the next visit shows.
+    // Nothing registered overrides it, and the device profile already belongs // to this
     await waitFor(() => expect(storedProfile().name).toBe("اسم معدل"));
     expect(storedProfile().phone).toBe("+201012345678");
   }, 30_000);
 
   it("answers the next login with the favorites and orders this customer saved", async () => {
-    // The customer has something in the basket to order: a fresh device starts empty.
+    // The customer has something in the basket to order: a fresh device starts empty
     localStorage.setItem(storageKeys.cart, JSON.stringify(seedCart));
     const firstVisit = renderApp(<Flow />);
     await register("01012345678", NAME);
 
-    // A new account inherits nothing: the seeded history belongs to the demo,
-    // not to the person who just registered.
+    // A new account inherits nothing: the seeded history belongs to the demo
     await waitFor(() =>
       expect(accountLine()).toEqual({ favorites: [], orderIds: [], points: 0 }),
     );
@@ -705,8 +661,7 @@ describe("the registered name outlives the visit, in demo mode", () => {
   }, 30_000);
 
   it("restores a saved balance and gives a different phone none of it", async () => {
-    // The slot is this mode's backend row: what it holds is what the next login
-    // answers with, points included.
+    // The slot is this mode's backend row
     rememberLocalAccount("+201012345678", {
       points: 240,
       favorites: ["beef-burger"],
@@ -730,13 +685,13 @@ describe("the registered name outlives the visit, in demo mode", () => {
 
     firstVisit.unmount();
     renderApp(<Flow mode="Login" />);
-    // A second person picks up the device and signs in with their own number.
+    // A second person picks up the device and signs in with their own number
     await loginWithPhone("01198765432");
 
     await waitFor(() =>
       expect(accountLine()).toEqual({ favorites: [], orderIds: [], points: 0 }),
     );
-    // The first customer is untouched: their next login still finds their own.
+    // The first customer is untouched: their next login still finds their own
     expect(localAccount("+201012345678")).toEqual({
       points: 240,
       favorites: ["beef-burger"],
@@ -754,8 +709,7 @@ describe("the registered name outlives the visit, in demo mode", () => {
       expect(localAccount("+201012345678")?.favorites).toEqual(["beef-burger"]),
     );
 
-    // A reload, not a logout: the flag and the ownership pointer both come back
-    // from storage, and the form steps aside for the account that is still in.
+    // A reload, not a logout: the flag and the ownership pointer both come back // from
     firstVisit.unmount();
     renderApp(<Flow mode="Login" />);
     await waitFor(() =>
@@ -765,8 +719,7 @@ describe("the registered name outlives the visit, in demo mode", () => {
       expect(accountLine().favorites).toEqual(["beef-burger"]),
     );
 
-    // The pointer survived, so this change still lands in the same slot rather
-    // than nowhere — which is what would lose it at the next sign-in.
+    // The pointer survived, so this change still lands in the same slot rather // than
     await userEvent.click(
       screen.getByRole("button", { name: "probe favorite" }),
     );

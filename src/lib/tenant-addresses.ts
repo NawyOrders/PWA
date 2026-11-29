@@ -21,8 +21,7 @@ export function savedAddress(dto: AddressDto): SavedAddress {
     id: dto.id,
     title: dto.label,
     detail: [dto.buildingName, dto.floor, dto.apartmentNumber, dto.landmark].filter(Boolean).join(" - ") || dto.street,
-    // The customer picked this place, so it is what the address says. The
-    // server's nearest branch is a suggestion, not the area they chose.
+    // The customer picked this place, so it is what the address says
     area: dto.street || dto.label,
     branchName: dto.branchNameAr || dto.branchNameEn || null,
     kind: dto.placeType === "Villa" ? "family" : kind,
@@ -41,7 +40,7 @@ export function savedAddress(dto: AddressDto): SavedAddress {
 
 export const addressApi = {
   list: async (authFetch: AuthFetch) => (await protectedRequest<AddressDto[]>(authFetch, "/api/v1/account/addresses")).map(savedAddress),
-  /** A 404 here is the documented "no default address" state, not a fake address. */
+  // A 404 here is the documented "no default address" state, not a fake address
   default: async (authFetch: AuthFetch) => savedAddress(await protectedRequest<AddressDto>(authFetch, "/api/v1/account/addresses/default")),
   create: async (authFetch: AuthFetch, input: AddressInput) => savedAddress(await protectedRequest<AddressDto>(authFetch, "/api/v1/account/addresses", { method: "POST", body: JSON.stringify(input) })),
   update: async (authFetch: AuthFetch, id: string, input: AddressInput) => savedAddress(await protectedRequest<AddressDto>(authFetch, `/api/v1/account/addresses/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(input) })),

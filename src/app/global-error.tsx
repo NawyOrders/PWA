@@ -1,10 +1,6 @@
 "use client";
 
-/**
- * Root error boundary. It replaces the root layout, so it must render its own
- * <html>/<body> and cannot use AppProvider context (the provider tree is what
- * failed). Copy is hard-coded in both languages to stay dependency-free.
- */
+// Root error boundary
 export default function GlobalError({
   error,
   reset,

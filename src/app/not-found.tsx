@@ -1,14 +1,7 @@
 import Link from "next/link";
 import { LogoMark } from "@/components/logo";
 
-/**
- * Friendly 404 for a host that does not map to a tenant.
- *
- * This is rendered both for a reserved/unknown slug and for a `404 Tenant Not
- * Found` answer from the tenant API during the server-side branding fetch. It
- * is deliberately provider-free: when the tenant provider itself calls
- * `notFound()`, there is no `AppProvider` above this page to read from.
- */
+// Friendly 404 for a host that does not map to a tenant
 export default function NotFound() {
   return (
     <div className="shell flex min-h-[72vh] items-center justify-center py-10">

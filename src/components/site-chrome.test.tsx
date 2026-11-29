@@ -61,8 +61,7 @@ describe("SiteChrome route guard", () => {
       await waitFor(() =>
         expect(nav.replace).toHaveBeenCalledWith(loginHref(pathname)),
       );
-      // The guarded page stays mounted for the redirect frame, but it is hidden
-      // from sight and from assistive tech, so no private UI is ever painted.
+      // The guarded page stays mounted for the redirect frame
       await waitFor(() => {
         const page = document.querySelector(".motion-page");
         expect(page).toHaveClass("invisible");

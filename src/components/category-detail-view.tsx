@@ -28,8 +28,7 @@ export function CategoryDetailView({ categoryId }: { categoryId: string }) {
   const rest = categoryProducts.filter((product) => !popularIds.has(product.id));
   const countLabel = categoryProducts.length === 1 ? t("صنف") : t("أصناف");
   const displayName = t(category.name);
-  /* Tenant category names may already carry the article ("الجبن"); prepending
-     another one renders "الالجبن". */
+  // Tenant category names may already carry the article ("الجبن")
   const heading =
     lang === "ar" && displayName.startsWith("ال")
       ? t("قسم «{name}»", { name: displayName })

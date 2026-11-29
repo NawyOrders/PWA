@@ -1,9 +1,6 @@
 import type { Lang } from "@/lib/i18n";
 
-// Swap these paths to change the hero artwork without touching components.
-// The RTL banner has the food on the left and clear space on the right.
-// In LTR the same image is mirrored so the clear space sits on the left.
-// Provide `ltr` with a dedicated LTR artwork to use it instead of mirroring.
+// Swap these paths to change the hero artwork without touching components
 export const heroMedia = {
   rtl: "/images/banner.webp",
   ltr: null as string | null,
@@ -17,18 +14,14 @@ export function heroIsMirrored(lang: Lang) {
   return lang === "en" && !heroMedia.ltr;
 }
 
-/** Formats accepted for customer uploads (receipts, feedback screenshots). */
+// Formats accepted for customer uploads (receipts, feedback screenshots)
 export const UPLOAD_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 export const RECEIPT_IMAGE_TYPES = ["image/jpeg", "image/png", "image/heic", "image/heif"] as const;
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 export type ImageFileCheck = { ok: true } | { ok: false; reason: "type" | "size" };
 
-/**
- * Validates an untrusted file before creating an object URL. Checking the MIME
- * type and size keeps disguised executables out of the preview and protects
- * mobile users from accidentally uploading huge files.
- */
+// Validates an untrusted file before creating an object URL
 export function validateImageFile(
   file: Pick<File, "type" | "size">,
   types: readonly string[] = UPLOAD_IMAGE_TYPES,
@@ -39,10 +32,7 @@ export function validateImageFile(
   return { ok: true };
 }
 
-// Menu images arrive from the API as an object key, not a URL. The key is only
-// readable under the tenant's own public storage prefix, which that tenant's
-// branding already points at (its logo lives in the same public bucket). Nothing
-// about a specific restaurant is hard-coded here.
+// Menu images arrive from the API as an object key, not a URL
 const PUBLIC_STORAGE_PREFIX = "/storage/v1/object/public/";
 
 let tenantMediaBase: string | null = null;
@@ -63,7 +53,7 @@ export function mediaBaseFromUrl(url?: string | null): string | null {
   return `${parsed.origin}${PUBLIC_STORAGE_PREFIX}${bucket}`;
 }
 
-/** Set once from the tenant's branding; menu reads then resolve keys under it. */
+// Set once from the tenant's branding; menu reads then resolve keys under it
 export function setTenantMediaBase(brandingUrl?: string | null): void {
   tenantMediaBase = mediaBaseFromUrl(brandingUrl);
 }

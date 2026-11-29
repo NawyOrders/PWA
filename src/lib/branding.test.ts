@@ -20,7 +20,7 @@ import {
   type BrandingCache,
 } from "@/lib/branding";
 
-/** `applyBranding` is a no-op while opt-in is off, so cleanup wipes the DOM. */
+// applyBranding is a no-op while opt-in is off, so cleanup wipes the DOM
 function wipeBrandingDom(): void {
   for (const name of brandingVarNames) document.documentElement.style.removeProperty(name);
   document.head.innerHTML = "";

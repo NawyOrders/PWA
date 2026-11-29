@@ -4,22 +4,18 @@ import { MOCK_TEST_PHONES, authMock } from "@/lib/auth-mock";
 import { localAccount, rememberLocalAccount } from "@/lib/local-accounts";
 import { localCustomer } from "@/lib/local-customers";
 
-/** An ordinary Egyptian number: the simulator treats it as a brand-new account. */
+// An ordinary Egyptian number: the simulator treats it as a brand-new account
 const RETURNING_PHONE = "+201012345678";
 const NEW_PHONE = "+201177778899";
 const NOW_ISO = "2026-11-05T10:00:00.000Z";
 
-/**
- * The simulator stands in for a Development tenant, which does expose the code,
- * so a test drives the flow with exactly what the customer would have read from
- * the SMS — never by reaching into the module's state.
- */
+// The simulator stands in for a Development tenant, which does expose the code
 function codeOf(challenge: RequestOtpData): string {
   expect(challenge.devOtpCode).toMatch(/^\d{6}$/);
   return challenge.devOtpCode ?? "000000";
 }
 
-/** Every documented failure is one AppError, so assertions stay on its fields. */
+// Every documented failure is one AppError, so assertions stay on its fields
 async function failureOf(promise: Promise<unknown>): Promise<AppError> {
   const cause = await promise.then(() => null).catch((error: unknown) => error);
   expect(cause, "the call was expected to fail").toBeInstanceOf(AppError);
@@ -27,19 +23,19 @@ async function failureOf(promise: Promise<unknown>): Promise<AppError> {
   return cause;
 }
 
-/** The token the jar holds, with the type the assertion above already proved. */
+// The token the jar holds, with the type the assertion above already proved
 function jarToken(): string {
   const value = authMock.peekCookie();
   expect(value).toBeTypeOf("string");
   return value ?? "";
 }
 
-/** A challenge asked for the way a screen would ask: new customers register. */
+// A challenge asked for the way a screen would ask: new customers register
 function ask(phone: string, purpose: "Login" | "Registration" = "Registration"): Promise<RequestOtpData> {
   return authMock.requestOtp({ phoneNumber: phone, purpose });
 }
 
-/** The flow a real customer runs: ask for a code, spend it, get a session. */
+// The flow a real customer runs: ask for a code, spend it, get a session
 async function signIn(options: {
   phone?: string;
   purpose?: "Login" | "Registration";
@@ -57,15 +53,14 @@ async function signIn(options: {
   return { challenge, session };
 }
 
-/** Locks the clock so expiry, cooldowns and token lifetimes are assertable. */
+// Locks the clock so expiry, cooldowns and token lifetimes are assertable
 function freezeClock(): void {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(NOW_ISO));
 }
 
 beforeEach(() => {
-  // The jar, the "database" and both rate-limit ledgers live in module state,
-  // and this module is not re-imported per file — so every test starts clean.
+  // The jar, the "database" and both rate-limit ledgers live in module state
   authMock.reset();
 });
 
@@ -150,7 +145,7 @@ describe("authMock.verifyOtp — spending the code", () => {
     });
     expect(session.customerId).toMatch(/^cus-mock-/);
     expect(session.accessToken).toBeTruthy();
-    // The token boundary the BFF enforces in production: the page never sees it.
+    // The token boundary the BFF enforces in production: the page never sees it
     expect(session).not.toHaveProperty("refreshToken");
     expect(jarToken()).not.toBe(session.accessToken);
   });
@@ -179,8 +174,7 @@ describe("authMock.verifyOtp — spending the code", () => {
     const exhausted = await failureOf(authMock.verifyOtp({ challengeId: challenge.challengeId, code: "999999" }));
     expect(exhausted).toMatchObject({ status: 409, code: "Customer.OtpMaxAttemptsExceeded", kind: "conflict" });
 
-    // The sixth attempt fails the same way whatever it carries: the attempt gate
-    // is checked before the code, so a slow customer is not silently re-admitted.
+    // The sixth attempt fails the same way whatever it carries
     const afterDeath = await failureOf(authMock.verifyOtp({ challengeId: challenge.challengeId, code: correct }));
     expect(afterDeath).toMatchObject({ status: 409, code: "Customer.OtpMaxAttemptsExceeded" });
   });
@@ -255,7 +249,7 @@ describe("authMock.verifyOtp — who the phone number belongs to", () => {
     const login = await failureOf(signIn({ phone: MOCK_TEST_PHONES.blocked, purpose: "Login" }));
     expect(login).toMatchObject({ status: 409, code: "Customer.Blocked", kind: "conflict" });
 
-    // Registration cannot launder a blocked account: the state is never rewritten.
+    // Registration cannot launder a blocked account: the state is never rewritten
     const asNew = await failureOf(signIn({ phone: MOCK_TEST_PHONES.blocked, purpose: "Registration" }));
     expect(asNew).toMatchObject({ status: 409, code: "Customer.Blocked" });
   });
@@ -281,8 +275,7 @@ describe("authMock rate limits", () => {
       retryAfterSeconds: 180,
     });
 
-    // Rolling, not fixed: once the oldest request leaves the window the phone can
-    // ask again.
+    // Rolling, not fixed: once the oldest request leaves the window the phone can // ask
     vi.advanceTimersByTime(180_001);
     await expect(authMock.requestOtp({ phoneNumber: RETURNING_PHONE })).resolves.toBeTruthy();
   });
@@ -305,7 +298,7 @@ describe("authMock rate limits", () => {
 
     const error = await failureOf(authMock.requestOtp({ phoneNumber: "+201000009999" }));
     expect(error).toMatchObject({ status: 429, code: "RateLimit.Exceeded", kind: "rateLimited" });
-    // A made-up countdown would be worse than the default backoff the client uses.
+    // A made-up countdown would be worse than the default backoff the client uses
     expect(error.retryAfterSeconds).toBeNull();
   });
 
@@ -359,7 +352,7 @@ describe("authMock refresh rotation", () => {
     const reused = await failureOf(authMock.refreshSession());
     expect(reused).toMatchObject({ status: 401, code: "RefreshToken.CompromisedReuse", kind: "unauthorized" });
 
-    // Nothing is left in the jar, so the signed-in tab has to log in again...
+    // Nothing is left in the jar, so the signed-in tab has to log in again
     expect(authMock.peekCookie()).toBeNull();
     const loggedOut = await failureOf(authMock.refreshSession());
     expect(loggedOut).toMatchObject({ status: 401, code: "RefreshToken.Invalid" });
@@ -379,8 +372,7 @@ describe("authMock refresh rotation", () => {
     authMock.pokeCookie(stolen);
     await failureOf(authMock.refreshSession());
 
-    // Rotation stays in the family, so the theft reaches the token the honest
-    // tab is now holding: it no longer refreshes.
+    // Rotation stays in the family, so the theft reaches the token the honest // tab is now
     authMock.pokeCookie(successor);
     const family = await failureOf(authMock.refreshSession());
     expect(family).toMatchObject({ status: 401, code: "RefreshToken.Revoked" });
@@ -454,9 +446,7 @@ describe("authMock.reset — the reason every test starts clean", () => {
     expect(authMock.peekCookie()).toBeNull();
     // The quota is gone...
     await expect(authMock.requestOtp({ phoneNumber: RETURNING_PHONE })).resolves.toBeTruthy();
-    // ...and so is the challenge store. The id below is deliberately foreign
-    // rather than `challenge.challengeId`: `reset()` rewinds the id sequence, so
-    // a pre-reset id can be handed to a post-reset challenge by coincidence.
+    // ...and so is the challenge store
     expect(challenge.challengeId).toMatch(/^chal-mock-/);
     const error = await failureOf(authMock.verifyOtp({ challengeId: "chal-mock-never-issued", code: "123456" }));
     expect(error).toMatchObject({ status: 404, code: "Customer.ChallengeNotFound" });
@@ -484,13 +474,7 @@ describe("authMock.reset — the reason every test starts clean", () => {
 });
 
 describe("authMock cannot be reached from a production build", () => {
-  /*
-   * `authTransport()` will not pick the simulator when NODE_ENV is production,
-   * and the bundler drops this module from that graph. Both of those are build
-   * properties. This is the code that says it out loud, so a stray import or a
-   * hand-written fetch answers like an unreachable endpoint instead of minting
-   * a session nobody issued.
-   */
+  // authTransport() will not pick the simulator when NODE_ENV is production
   beforeEach(() => {
     vi.stubEnv("NODE_ENV", "production");
   });
@@ -526,8 +510,7 @@ describe("authMock cannot be reached from a production build", () => {
     await failureOf(signIn({ phone: NEW_PHONE }));
     expect(authMock.peekCookie()).toBeNull();
 
-    // The refused registration created no customer either — the same number
-    // arriving as a login after the guard lifts is still an unknown account.
+    // The refused registration created no customer either
     vi.stubEnv("NODE_ENV", "test");
     const challenge = await authMock.requestOtp({ phoneNumber: NEW_PHONE, purpose: "Login" });
     const error = await failureOf(authMock.verifyOtp({ challengeId: challenge.challengeId, code: codeOf(challenge) }));
@@ -548,8 +531,7 @@ describe("authMock without a cryptographic source", () => {
     await failureOf(authMock.requestOtp({ phoneNumber: NEW_PHONE }));
     vi.unstubAllGlobals();
 
-    // Nothing was stored, so the identifier a successful call would have
-    // returned is unknown to the simulator — which is the only safe answer.
+    // Nothing was stored, so the identifier a successful call would have // returned is
     const error = await failureOf(authMock.verifyOtp({ challengeId: "chal-1", code: "123456" }));
     expect(error.code).toBe("Customer.ChallengeNotFound");
   });
@@ -569,8 +551,7 @@ describe("the registered customer outlives the page load", () => {
   it("answers a login after a reload with the registered name and the same id", async () => {
     const { session } = await signIn({ phone: RETURNING_PHONE, fullName: "Mona Hassan" });
 
-    // A reload: fresh module state, same device storage. Only the durable
-    // customer row may survive — challenges and tokens must not.
+    // A reload: fresh module state, same device storage
     vi.resetModules();
     const fresh = await import("@/lib/auth-mock");
     const challenge = await fresh.authMock.requestOtp({ phoneNumber: RETURNING_PHONE, purpose: "Login" });

@@ -5,10 +5,7 @@ import { ArrowLeft, Bike, Store } from "lucide-react";
 import { useApp } from "@/components/providers";
 import { formatPrice } from "@/lib/data";
 
-/**
- * Persistent cart summary. The site chrome mounts it instead of a single
- * screen so it stays pinned to the viewport for the whole scroll on desktop.
- */
+// Persistent cart summary
 export function CartBar({ aboveBottomNav = true }: { aboveBottomNav?: boolean }) {
   const { count, subtotal, lines, t, lang, loggedIn, openLoginPrompt, fulfilment, coupon, couponDiscount, productById, deliveryFee, addresses, selectedAddressId } = useApp();
   if (count === 0) return null;
@@ -17,8 +14,7 @@ export function CartBar({ aboveBottomNav = true }: { aboveBottomNav?: boolean })
   const fee = fulfilment === "delivery" ? (deliveryFee ?? 0) : 0;
   const total = Math.max(0, subtotal - discount + fee);
 
-  // The bar names the address the customer actually picked. With none picked it
-  // asks for one instead of naming a placeholder address.
+  // The bar names the address the customer actually picked
   const selectedAddress = addresses.find((address) => address.id === selectedAddressId) ?? null;
   const addressArea = (selectedAddress?.area || selectedAddress?.title || "").trim();
   const fulfilmentLabel =

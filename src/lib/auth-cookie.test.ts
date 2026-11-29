@@ -14,11 +14,7 @@ import {
   type CookieValue,
 } from "@/lib/auth-cookie";
 
-/**
- * The module's private ceiling, restated here so the boundary tests say what
- * they really mean: a token of exactly this length is a session, one character
- * more is a bug or an attack.
- */
+// The module's private ceiling, restated here so the boundary tests say what they
 const MAX_TOKEN_LENGTH = 8192;
 
 type Envelope = {
@@ -29,7 +25,7 @@ type Envelope = {
   timestamp: string;
 };
 
-/** Hand-made answers must be readable by the same client code as API answers. */
+// Hand-made answers must be readable by the same client code as API answers
 function envelopeOf(body: unknown): Envelope {
   expect(body).toBeTypeOf("object");
   return body as Envelope;
@@ -137,7 +133,7 @@ describe("shouldMarkSecure — the flag a browser can refuse to store", () => {
   });
 
   it("treats an unparseable origin as 'same origin as the page' and lets the environment decide", () => {
-    // NODE_ENV is "test" here, so the safer-but-still-usable answer is false.
+    // NODE_ENV is "test" here, so the safer-but-still-usable answer is false
     expect(shouldMarkSecure("/api/auth/refresh")).toBe(false);
     expect(shouldMarkSecure("not a url at all")).toBe(false);
 
@@ -150,9 +146,7 @@ describe("shouldMarkSecure — the flag a browser can refuse to store", () => {
   });
 
   it("lets the protocol the proxy reports decide first, because the app only ever sees the internal hop", () => {
-    // The deployed shape: TLS ends at the load balancer, so the local URL is
-    // plaintext while the browser is on https. A jar without `Secure` here would
-    // be a session cookie written over a connection that was never plaintext.
+    // The deployed shape: TLS ends at the load balancer
     expect(shouldMarkSecure("http://127.0.0.1:3000/api/auth/refresh", "https")).toBe(true);
     expect(shouldMarkSecure("http://192.168.1.20:3000/api/auth/refresh", "https")).toBe(true);
     expect(shouldMarkSecure("/api/auth/refresh", "https")).toBe(true);
@@ -306,9 +300,7 @@ describe("serializeCookie — the Set-Cookie string, written by hand on purpose"
   });
 
   it("says what the cookie it was handed says, rather than repeating its own defaults", () => {
-    // A serializer that hardcoded `HttpOnly; SameSite=Lax; Path=/` would keep
-    // writing the safe-looking string after the value it was given asked for
-    // something else, and the mismatch would be invisible in every test above.
+    // A serializer that hardcoded HttpOnly; SameSite=Lax
     const odd: CookieValue = {
       name: "other",
       value: "v",

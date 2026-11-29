@@ -22,21 +22,12 @@ const baloo = Baloo_Bhaijaan_2({
   display: "swap",
 });
 
-/*
- * Tenant resolution reads the request host, so every storefront route is
- * dynamic by definition. Blocking the prerender is intentional: the alternative
- * is a static shell that streams the wrong store's branding first.
- */
+// Tenant resolution reads the request host
 export const instant = false;
 
 const DEFAULT_ICON = { url: "/icons/logo.svg", type: "image/svg+xml" } as const;
 
-/*
- * The tab icon is per tenant, like the manifest icon: this layout renders on
- * the storefront host, so the same route answers with that restaurant's icon.
- * Without a tenant (or when branding is unavailable) the Nawy Orders default
- * stands.
- */
+// The tab icon is per tenant, like the manifest icon
 export async function generateMetadata(): Promise<Metadata> {
   const requestHeaders = await headers();
   const host = requestHeaders.get("host");

@@ -4,14 +4,13 @@ type Provider = "nominatim" | "photon";
 
 const PROVIDERS: Provider[] = ["nominatim", "photon"];
 
-// Nominatim's usage policy requires an identifying User-Agent; Photon asks for one too.
+// Nominatim's usage policy requires an identifying User-Agent; Photon asks for one too
 const USER_AGENT = process.env.GEOCODER_USER_AGENT ?? "Nawy-Order-PWA/1.0";
 
 const NOMINATIM_UA = "https://nominatim.openstreetmap.org";
 const PHOTON_UA = "https://photon.komoot.io";
 
-// Soft regional bias (lon,top,lon,bottom around Egypt): "Cairo" answers with Cairo, Egypt instead of
-// the eight US villages that share the name. World cities are still returned, only ranked lower.
+// Soft regional bias (lon,top,lon,bottom around Egypt): "Cairo" answers with Cairo
 const PREFERRED_VIEWBOX = "24.5,32.0,35.5,21.5";
 
 type GeoJsonFeature = {
@@ -87,7 +86,7 @@ function normalizePhoton(raw: unknown, provider: Provider): GeoJsonFeature[] {
   });
 }
 
-/** Nominatim returns hamlets with the same name before the real capital, so rank by importance. */
+// Nominatim returns hamlets with the same name before the real capital
 function rank(features: GeoJsonFeature[]): GeoJsonFeature[] {
   const seen = new Set<string>();
   return [...features]
@@ -206,7 +205,7 @@ export async function GET(request: Request) {
         headers: { "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" },
       });
     } catch (error) {
-      // A provider that answers with no hits is still an answer; only unreachable ones fall through.
+      // A provider that answers with no hits is still an answer
       failures.push(`${provider}: ${error instanceof Error ? error.message : "unknown"}`);
     }
   }

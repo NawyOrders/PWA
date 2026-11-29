@@ -49,47 +49,25 @@ import { clearPendingReferral, pendingReferralCode } from "@/lib/referral";
 import { DEMO_MAX_ATTEMPTS, OTP_LENGTH, generateOtpCode } from "@/lib/otp";
 import { localCustomer, rememberLocalCustomer } from "@/lib/local-customers";
 
-/**
- * The contract's own code lifetime. Used only when a response carries neither a
- * readable `expiresAtUtc` nor `expiresInSeconds`, because a code with no window
- * cannot be counted down — and a screen that says "expired" the moment a code
- * arrives is worse than a slightly generous timer.
- */
+// The contract's own code lifetime
 const DEFAULT_CHALLENGE_SECONDS = 300;
 
-/**
- * Where the customer is headed, asked up front because it changes what the form
- * needs: `Login` wants only a phone number, `Registration` wants a name too.
- * The values are the documented `purpose` strings.
- */
+// Where the customer is headed, asked up front because it changes what the form needs
 const OTP_PURPOSES: { value: OtpPurpose; label: string; icon: typeof LogIn }[] = [
   { value: "Login", label: "تسجيل الدخول", icon: LogIn },
   { value: "Registration", label: "حساب جديد", icon: UserPlus },
 ];
 
-/**
- * `channel` is one of the documented inputs on `/auth/otp/request`, so the
- * customer picks it instead of the app always asking for SMS. The values are
- * the strings the contract shows; the API's own error messages name the same
- * two channels.
- */
+// channel is one of the documented inputs on /auth/otp/request
 const OTP_CHANNELS: { value: OtpChannel; label: string; icon: typeof MessageCircle }[] = [
   { value: "sms", label: "رسالة SMS", icon: MessageSquareText },
   { value: "whatsapp", label: "واتساب", icon: MessageCircle },
 ];
 
-/**
- * A code only reaches the popup when one was actually issued: the demo code
- * this screen mints when no backend is configured, or the `devOtpCode` the
- * backend chose to return inside the OTP-request response. The response is
- * captured straight back into the popup so the customer can read and copy it
- * on any deploy — the server decides whether a test code exists at all, and a
- * production backend that sends none gets no popup, no inline hint and no
- * fabricated code. Well-formed six digits only; anything else stays hidden.
- */
+// A code only reaches the popup when one was actually issued
 const ISSUED_CODE = /^\d{6}$/;
 
-/** The account is refused outright; only a human at the brand can fix that. */
+// The account is refused outright; only a human at the brand can fix that
 const ACCOUNT_REFUSED_CODES = new Set([
   "Customer.Blocked",
   "Customer.Inactive",
@@ -115,7 +93,7 @@ export function LoginView({ next = "/profile", mode = "Login" }: { next?: string
   const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(""));
   /** Seconds the current code stays verifiable. Reaching zero kills Verify. */
   const [codeSeconds, setCodeSeconds] = useState(0);
-  /** Seconds until another code may be asked for — cooldown or `Retry-After`. */
+  // Seconds until another code may be asked for, cooldown or Retry-After
   const [backoffSeconds, setBackoffSeconds] = useState(0);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
@@ -126,43 +104,24 @@ export function LoginView({ next = "/profile", mode = "Login" }: { next?: string
   const [challenge, setChallenge] = useState<OtpChallenge | null>(null);
   const [shownCode, setShownCode] = useState<string | null>(null);
   const [codeOpen, setCodeOpen] = useState(false);
-  /**
-   * The demo code and how many wrong tries it has left. Both stay in memory:
-   * writing them to storage would leave a usable credential behind after the
-   * tab closes, and would let a second tab answer the first one's challenge.
-   */
+  // The demo code and how many wrong tries it has left
   const [demoCode, setDemoCode] = useState<string | null>(null);
   const [attemptsLeft, setAttemptsLeft] = useState(0);
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
-  /**
-   * The latest issued challenge, readable synchronously. A response is only
-   * allowed to sign the customer in if it answered *this* challenge, which is
-   * what keeps a slow first request from verifying a code the customer has
-   * already replaced.
-   */
+  // The latest issued challenge, readable synchronously
   const challengeRef = useRef<OtpChallenge | null>(null);
-  /** `submitting` is for the button; this is for the double-submit that happens before a re-render. */
+  // submitting is for the button; this is for the double-submit that happens before a
   const submittingRef = useRef(false);
   const requestingRef = useRef(false);
-  /**
-   * The challenge whose code the backend already accepted. A code is spent the
-   * moment it works, so a second send of the same one can only earn
-   * `409 Customer.OtpAlreadyUsed` — or a rate limit — on top of a login that
-   * already succeeded while the redirect was still catching up.
-   */
+  // The challenge whose code the backend already accepted
   const spentChallengeIdRef = useRef<string | null>(null);
 
-  // Navigation happens only after auth has committed, so the route guard
-  // cannot bounce a freshly signed-in customer back to /login.
+  // Navigation happens only after auth has committed
   useEffect(() => {
     if (ready && loggedIn) router.replace(next);
   }, [loggedIn, next, ready, router]);
 
-  /*
-   * Both countdowns tick on the same beat but end on their own schedule: the
-   * code dies when its lifetime runs out, the resend link comes back when the
-   * cooldown (or the server's `Retry-After`) does.
-   */
+  // Both countdowns tick on the same beat but end on their own schedule
   useEffect(() => {
     if (codeSeconds <= 0 && backoffSeconds <= 0) return;
     const timer = setTimeout(() => {
@@ -172,13 +131,7 @@ export function LoginView({ next = "/profile", mode = "Login" }: { next?: string
     return () => clearTimeout(timer);
   }, [codeSeconds, backoffSeconds]);
 
-  /*
-   * A code retires with the countdown the popup already shows. Keeping the
-   * number readable after it expired would let someone reopen the dialog and
-   * copy a dead code, so the screen drops it exactly when the timer said it
-   * would — and puts the challenge away, because the next verify could only
-   * fail against it.
-   */
+  // A code retires with the countdown the popup already shows
   useEffect(() => {
     if (codeSeconds > 0 || !sent) return;
     setChallenge(null);
@@ -200,9 +153,7 @@ export function LoginView({ next = "/profile", mode = "Login" }: { next?: string
   const nameError = fieldErrors.name ?? "";
   const phoneError = fieldErrors.phone ?? "";
   const channelError = fieldErrors.channel ?? "";
-  // A rejected code belongs to the six boxes; anything else the server said
-  // about this step falls back to the same line, because there is nowhere else
-  // to put it. One value, so the paragraph and the boxes cannot disagree.
+  // A rejected code belongs to the six boxes
   const codeError = fieldErrors.code ?? error;
 
   const showFieldError = useCallback((target: AuthFieldTarget | null, message: string) => {
@@ -219,11 +170,7 @@ export function LoginView({ next = "/profile", mode = "Login" }: { next?: string
     setAccountRefused(false);
   }, []);
 
-  /**
-   * Opens the six boxes for typing, and focuses them unless the copyable popup
-   * is about to cover the card — focus stays inside the dialog instead of being
-   * pulled to an input sitting behind the overlay.
-   */
+  // Opens the six boxes for typing, and focuses them unless the copyable popup is about
   const startChallenge = useCallback((focusOtp: boolean, lifetimeSeconds: number) => {
     setSent(true);
     setCodeSeconds(lifetimeSeconds);
@@ -246,11 +193,7 @@ export function LoginView({ next = "/profile", mode = "Login" }: { next?: string
     [startChallenge],
   );
 
-  /**
-   * The one-tap path for a device where copying is awkward: put the issued code
-   * into the six boxes. The form's own "six digits submit" effect then finishes
-   * the sign-in, so the customer never has to move between clipboard and field.
-   */
+  // The one-tap path for a device where copying is awkward
   const useShownCode = useCallback(() => {
     if (!shownCode) return;
     const digits = shownCode.replace(/\D/g, "").slice(0, OTP_LENGTH).split("");
@@ -261,13 +204,7 @@ export function LoginView({ next = "/profile", mode = "Login" }: { next?: string
     setCodeOpen(false);
   }, [shownCode]);
 
-  /**
-   * Puts the challenge away and returns to the phone step.
-   *
-   * Boxes go back to disabled rather than staying open with a dead code in
-   * them: every caller of this has just been told, in the message above the
-   * button, that a new code is the only way forward.
-   */
+  // Puts the challenge away and returns to the phone step
   const retireChallenge = useCallback((cooldownSeconds = 0) => {
     challengeRef.current = null;
     setChallenge(null);
@@ -283,9 +220,7 @@ export function LoginView({ next = "/profile", mode = "Login" }: { next?: string
 
   const sendCode = useCallback(async () => {
     if (requestingRef.current) return;
-    // A refused account is not something a second code can fix. The guard comes
-    // before anything is cleared so the support message cannot be erased by the
-    // very button that would have sent another request.
+    // A refused account is not something a second code can fix
     if (accountRefused) return;
     const normalized = normalizeEgyptianPhone(phone);
     if (!isUsablePhone(normalized)) {
@@ -293,9 +228,7 @@ export function LoginView({ next = "/profile", mode = "Login" }: { next?: string
       toast(t("اكتب رقم موبايل صحيح الأول"), "info");
       return;
     }
-    // `Registration` is what names the new profile. Asking after the SMS has
-    // been sent means the customer has to come back here anyway, so the field
-    // is checked on the way out.
+    // Registration is what names the new profile
     if (isRegistration && !fullName.trim()) {
       setFieldErrors((current) => ({ ...current, name: t("اكتب اسمك بالكامل") }));
       return;
@@ -303,13 +236,10 @@ export function LoginView({ next = "/profile", mode = "Login" }: { next?: string
     clearError();
 
     if (transport === "demo") {
-      // The app is the SMS gateway here, so it mints the code — randomly, the
-      // way a real one arrives, and never a number one customer can reuse
-      // against another.
+      // The app is the SMS gateway here, so it mints the code, randomly
       const issued = generateOtpCode();
       if (!issued) {
-        // No cryptographic source is not a reason to fall back to a guessable
-        // code. It is a reason to stop and say so.
+        // No cryptographic source is not a reason to fall back to a guessable // code
         const message = t("متصفحك مش بيقدر يولّد كود آمن، جرب متصفح تاني");
         setError(message);
         toast(message, "info");
@@ -334,12 +264,7 @@ export function LoginView({ next = "/profile", mode = "Login" }: { next?: string
       });
       challengeRef.current = result;
       setChallenge(result);
-      // The code's own lifetime drives both clocks: the boxes stay open for as
-      // long as it is verifiable, and the resend link waits the shorter of that
-      // and the local cooldown.
-      // Capture the request's own answer back into the popup: when the backend
-      // returns a test code, it is shown and copyable on every deploy; when it
-      // returns none, the boxes simply take the typed SMS code.
+      // The code's own lifetime drives both clocks
       showCode(result.devOtpCode, codeSecondsLeft(result) || DEFAULT_CHALLENGE_SECONDS);
       toast(t("تم إرسال كود التحقق عن طريق {channel}", { channel: channelLabel }), "info");
     } catch (cause) {
@@ -348,13 +273,10 @@ export function LoginView({ next = "/profile", mode = "Login" }: { next?: string
       toast(message, "info");
       const cooldown = retryBackoffSeconds(cause, RESEND_COOLDOWN_SECONDS);
       if (cooldown !== null) {
-        // The contract says a 429 carries `Retry-After`. Show that number as a
-        // live countdown instead of leaving the customer with a send button
-        // that silently refuses to do anything.
+        // The contract says a 429 carries Retry-After
         retireChallenge(Math.max(1, cooldown));
       } else if (cause instanceof ApiError && cause.kind !== "offline" && cause.kind !== "timeout") {
-        // Nothing came back that can be answered with a code, so the challenge
-        // this attempt was meant to replace is gone.
+        // Nothing came back that can be answered with a code
         retireChallenge(0);
       }
     } finally {
@@ -411,12 +333,7 @@ export function LoginView({ next = "/profile", mode = "Login" }: { next?: string
     inputs.current[Math.min(text.length, OTP_LENGTH - 1)]?.focus();
   };
 
-  /**
-   * Step 2, in one place, because three things can start it: the form's submit
-   * button, the browser's implicit submission on the last box, and the effect
-   * that fires when the sixth digit lands. `submittingRef` is what makes the
-   * three of them one request.
-   */
+  // Step 2, in one place, because three things can start it: the form's submit button
   const verify = useCallback(async () => {
     if (submittingRef.current) return;
     if (!sent) {
@@ -436,8 +353,7 @@ export function LoginView({ next = "/profile", mode = "Login" }: { next?: string
 
     if (transport === "demo") {
       if (!demoCode) {
-        // Nothing to compare against: the countdown ran out, or this screen has
-        // not issued a code at all.
+        // Nothing to compare against: the countdown ran out
         setError(t("انتهت صلاحية الكود، اطلب كود جديد"));
         return;
       }
@@ -450,9 +366,7 @@ export function LoginView({ next = "/profile", mode = "Login" }: { next?: string
           setFieldErrors({ code: t("الكود غير صحيح، جرب تاني — فاضل {n} محاولات", { n: left }) });
           toast(t("الكود غير صحيح، جرب تاني"), "info");
         } else {
-          // Six digits are a million guesses and a script makes those guesses
-          // cheap, so the last wrong try burns the code and puts the same waiting
-          // window on the send button a rate-limited backend would.
+          // Six digits are a million guesses and a script makes those guesses // cheap
           retireChallenge(RESEND_COOLDOWN_SECONDS);
           const message = t("عدد محاولات زايد، استنى شوية وجرب تاني");
           setError(message);
@@ -469,15 +383,9 @@ export function LoginView({ next = "/profile", mode = "Login" }: { next?: string
       setDemoCode(null);
       setAttemptsLeft(0);
       setOtp(Array(OTP_LENGTH).fill(""));
-      // There is no backend to register against, but the customer is still the
-      // person they just typed: the name and the mobile they signed in with land
-      // on the account, so a new customer never inherits the seeded demo
-      // identity on every screen.
+      // There is no backend to register against
       const signedInPhone = normalizeEgyptianPhone(phone);
-      // The local customer table is this mode's backend row. Remembering the
-      // typed name here is what makes the next login — after a logout reset the
-      // visible profile, or after a reload — answer with the same name the
-      // customer registered, instead of the neutral seed identity.
+      // The local customer table is this mode's backend row
       if (typedName) rememberLocalCustomer(signedInPhone, typedName);
       const name = typedName || localCustomer(signedInPhone)?.fullName || "";
       if (name) {
@@ -486,22 +394,17 @@ export function LoginView({ next = "/profile", mode = "Login" }: { next?: string
         // Same device, same phone, name edited on the account screen: keep it.
         updateProfile({ phone: signedInPhone });
       } else {
-        // A different phone with no name anywhere is a new local customer: the
-        // previous person's name and photo must not travel with the slot.
+        // A different phone with no name anywhere is a new local customer
         updateProfile({ ...seedProfile, phone: signedInPhone });
       }
-      // The same proof, the same slot: what this number saved — favorites,
-      // orders, points — comes back with the name, and a number that saved
-      // nothing starts empty instead of wearing the seeded demo history.
+      // The same proof, the same slot: what this number saved, favorites, // orders, points
       adoptLocalAccount(signedInPhone);
       login();
       return;
     }
 
     const active = challengeRef.current;
-    // No live challenge, or a challenge whose code was already accepted: either
-    // way the only way forward is a new code, and the boxes must not spend the
-    // old one a second time.
+    // No live challenge, or a challenge whose code was already accepted
     if (!active || spentChallengeIdRef.current === active.challengeId) {
       setError(t("انتهت صلاحية الكود، اطلب كود جديد"));
       return;
@@ -516,25 +419,16 @@ export function LoginView({ next = "/profile", mode = "Login" }: { next?: string
         code: trimmed,
         fullName: typedName,
       });
-      // A newer challenge means this answer is history: the customer asked for
-      // another code while this request was open, and signing in on the strength
-      // of the old one would be a guess about which phone got which SMS.
+      // A newer challenge means this answer is history
       if (challengeRef.current?.challengeId !== active.challengeId) return;
       // Spent, and cleared before anything else reads the boxes.
       spentChallengeIdRef.current = active.challengeId;
       setOtp(Array(OTP_LENGTH).fill(""));
-      // A first-time customer is named by what they just typed. If the backend
-      // answered without a name — because it kept an existing account's empty
-      // one — the typed name is still the truth about this customer, so the
-      // account screen must not fall back to the demo identity.
+      // A first-time customer is named by what they just typed
       let session: CustomerSessionPayload =
         payload.fullName || !typedName ? payload : { ...payload, fullName: typedName };
 
-      // The API's own status says this account still needs a first and last
-      // name, and its order endpoints refuse an incomplete profile. The sign-in
-      // screen already collected a name, so finish the profile now instead of
-      // leaving the account half-created. A failure here must not cost the
-      // session: the account screen can complete it later.
+      // The API's own status says this account still needs a first and last // name
       if (payload.nextStep === "CompleteProfile" && typedName) {
         try {
           const { firstName, lastName } = splitFullName(typedName);
@@ -574,22 +468,19 @@ export function LoginView({ next = "/profile", mode = "Login" }: { next?: string
       const domainCode = failed?.code ?? null;
       showFieldError(apiErrorFieldTarget(cause), message);
       toast(message, "info");
-      // A wrong code leaves the challenge standing — the contract allows five
-      // of them — so only the boxes are cleared.
+      // A wrong code leaves the challenge standing, the contract allows five // of them
       setOtp(Array(OTP_LENGTH).fill(""));
       inputs.current[0]?.focus();
 
       if (domainCode && NEW_CODE_REQUIRED_CODES.has(domainCode)) {
         retireChallenge(0);
       } else if (domainCode === "Customer.NotFoundByPhone") {
-        // `Login` on a phone with no account. The guide's answer is to
-        // register, and the phone they just proved they hold is prefilled.
+        // Login on a phone with no account
         retireChallenge(0);
         setPurpose("Registration");
         setFieldErrors({ name: t("اكتب اسمك بالكامل") });
       } else if (domainCode && ACCOUNT_REFUSED_CODES.has(domainCode)) {
-        // Nothing a retry can fix: the account itself is stopped. The message
-        // names support, and the screen stops offering another attempt.
+        // Nothing a retry can fix: the account itself is stopped
         retireChallenge(0);
         setAccountRefused(true);
       } else {
@@ -625,8 +516,7 @@ export function LoginView({ next = "/profile", mode = "Login" }: { next?: string
     void verify();
   };
 
-  /* Six digits are the whole form: the last one submits it. The guard in
-     `verify` is what stops this firing twice for one code. */
+  // Six digits are the whole form: the last one submits it
   useEffect(() => {
     if (!sent || requesting || code.length !== OTP_LENGTH || codeSeconds <= 0) return;
     if (submittingRef.current) return;
@@ -655,9 +545,7 @@ export function LoginView({ next = "/profile", mode = "Login" }: { next?: string
       </p>
 
       <form onSubmit={onSubmit} noValidate>
-        {/* One account, two doors: the guide keeps login and registration on the
-            same flow, and the only thing that changes is whether a name is
-            needed and what the backend does with an unknown phone number. */}
+        {/* One account, two doors: the guide keeps login and registration on the same flow */}
         <div className="mt-5">
           <span className="text-xs font-extrabold" id="otp-purpose-label">
             {t("عندك حساب عندنا؟")}
@@ -709,8 +597,7 @@ export function LoginView({ next = "/profile", mode = "Login" }: { next?: string
               onChange={(event) => {
                 setPhone(event.target.value);
                 setFieldErrors((current) => ({ ...current, phone: undefined }));
-                // A different number is a different account, so a refusal that
-                // ended the previous one does not speak for this one.
+                // A different number is a different account
                 setAccountRefused(false);
               }}
               placeholder={t("ادخل رقم موبايلك")}
@@ -751,8 +638,7 @@ export function LoginView({ next = "/profile", mode = "Login" }: { next?: string
           )}
         </div>
 
-        {/* `channel` is a documented input on the OTP request, so the customer
-           chooses where the code goes instead of the app always asking for SMS. */}
+        {/* channel is a documented input on the OTP request */}
         <div className="mt-5">
           <span className="text-xs font-extrabold" id="otp-channel-label">
             {t("طريقة استلام الكود")}
@@ -799,9 +685,7 @@ export function LoginView({ next = "/profile", mode = "Login" }: { next?: string
           ) : null}
         </div>
 
-        {/* The name is what registers a first-time customer — with the API it goes
-            in the verify body, without it the account is built from it locally,
-            so the field is offered in both modes. */}
+        {/* The name is what registers a first-time customer */}
         <div className="mt-5">
           <div className="flex items-baseline gap-1.5">
             <label htmlFor="full-name" className="text-xs font-extrabold">

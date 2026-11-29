@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { copyText } from "@/lib/clipboard";
 
-/** jsdom ships no clipboard and no execCommand, so both are installed by hand. */
+// jsdom ships no clipboard and no execCommand, so both are installed by hand
 function mockClipboard(writeText: (value: string) => Promise<void>) {
   Object.defineProperty(navigator, "clipboard", { value: { writeText: vi.fn(writeText) }, configurable: true });
 }

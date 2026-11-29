@@ -32,8 +32,7 @@ describe("OrdersView", () => {
     expect(screen.queryByRole("button", { name: "رجوع" })).not.toBeInTheDocument();
   });
 
-  // Orders is reached from the tab bar, so the desktop escape hatch points back
-  // to the storefront rather than the account screen.
+  // Orders is reached from the tab bar, so the desktop escape hatch points back // to the
   it("sends the desktop back link to home instead of the profile", async () => {
     renderApp(<OrdersView />);
 

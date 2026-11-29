@@ -9,8 +9,7 @@ type LogoProps = {
 };
 
 export function LogoMark({ className = "size-14", title }: LogoProps) {
-  // Optional: the root loading fallback is prerendered inside /_global-error,
-  // which renders without AppProvider.
+  // Optional: the root loading fallback is prerendered inside /_global-error
   const app = useOptionalApp();
   const branding = app?.branding ?? null;
   const logo = brandingLogoUrl(branding);

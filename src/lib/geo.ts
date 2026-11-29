@@ -8,7 +8,7 @@ export type Area = {
   lng: number;
 };
 
-/** Districts around the restaurant's delivery range, used to label a picked pin. */
+// Districts around the restaurant's delivery range, used to label a picked pin
 export const areas: Area[] = [
   { id: "smouha", name: "سموحة", nameEn: "Smouha", lat: 31.1939, lng: 29.9216 },
   { id: "nadi-alsayd", name: "عزبة نادي الصيد", nameEn: "Ezbet Nadi Al Sayd", lat: 31.1861, lng: 29.9442 },
@@ -43,7 +43,7 @@ export function distanceKm(from: LatLng, to: LatLng) {
   return EARTH_RADIUS_KM * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-/** Nearest known district for a coordinate — keeps pin labelling offline and deterministic. */
+// Nearest known district for a coordinate
 export function nearestArea(point: LatLng): Area {
   let best = areas[0];
   let bestDistance = Number.POSITIVE_INFINITY;
@@ -70,5 +70,5 @@ export function formatCoords(point: LatLng) {
   return `${point.lat.toFixed(4)},${point.lng.toFixed(4)}`;
 }
 
-/** Alexandria city centre — the map's default view. */
+// Alexandria city centre, the map's default view
 export const defaultCenter: LatLng = { lat: 31.1861, lng: 29.9336 };

@@ -3,12 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { translate } from "@/lib/i18n";
 
-/**
- * Guards the bug class the delivery-location flow shipped with: a label wrapped
- * in `t()` but never added to the dictionary, so English mode silently rendered
- * the Arabic key. Source is read from disk on purpose — the dictionary cannot be
- * trusted to describe itself.
- */
+// Guards the bug class the delivery-location flow shipped with
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = join(dir, entry.name);
@@ -31,8 +26,7 @@ describe("translation coverage", () => {
 
   it("has an English entry for every t() literal", () => {
     const missing = [...literalKeys]
-      // Keys already written in Latin script read the same in both languages,
-      // so they need no dictionary entry.
+      // Keys already written in Latin script read the same in both languages
       .filter((key) => /[\u0600-\u06FF]/.test(key))
       .filter((key) => translate("en", key) === key);
     expect(missing).toEqual([]);

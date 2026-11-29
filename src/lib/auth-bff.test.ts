@@ -1,12 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/*
- * The upstream is the only thing here that is not ours to decide, so it is the
- * only thing stubbed: every branch below is driven by the exact shape
- * `forwardToTenant` documents. The real module still supplies the two ceilings
- * `auth-cookie` imports, because a mock that hid them would let the cookie jar
- * and the client disagree about token length without a single test noticing.
- */
+// The upstream is the only thing here that is not ours to decide
 vi.mock(import("@/lib/api"), async (importOriginal) => {
   const actual = await importOriginal();
   return { ...actual, forwardToTenant: vi.fn() };
@@ -68,7 +62,7 @@ const ROTATED_DATA = {
   refreshTokenExpiresAtUtc: "2026-11-19T12:00:00.000Z",
 };
 
-/** The tenant API's envelope, exactly as `forwardToTenant` hands the parsed body over. */
+// The tenant API's envelope, exactly as forwardToTenant hands the parsed body over
 function envelope(data: unknown, options: { statusCode?: number; isSuccess?: boolean; errors?: unknown } = {}): Envelope {
   return {
     statusCode: options.statusCode ?? 200,
@@ -108,8 +102,7 @@ async function readBody(response: Response): Promise<string> {
 }
 
 beforeEach(() => {
-  // The factory's mock is shared by the whole file; implementations must not
-  // leak from one branch to the next.
+  // The factory's mock is shared by the whole file
   forward.mockReset();
 });
 
@@ -199,8 +192,7 @@ describe("bffVerify — take the token off the response and hide it", () => {
     });
     expect(dataOf(result)).toMatchObject({ accessToken: "access-1", customerId: "cus-1", tokenType: "Bearer" });
     expect(dataOf(result)).not.toHaveProperty("refreshToken");
-    // The strongest statement the boundary allows: the secret is nowhere in what
-    // the page receives, not merely moved to another field.
+    // The strongest statement the boundary allows
     expect(JSON.stringify(result.body)).not.toContain("refresh-1");
   });
 
@@ -208,8 +200,7 @@ describe("bffVerify — take the token off the response and hide it", () => {
     forward.mockResolvedValue(upstream({ body: envelope({ ...SESSION_DATA }) }));
 
     await bffVerify({
-      // An older build could post its stored token or the name it used to send
-      // with verify; neither may reach the tenant as part of a verify body.
+      // An older build could post its stored token or the name it used to send // with
       body: { challengeId: "ch-1", code: "123456", fullName: "Nawy Guest", refreshToken: "refresh-stale" },
       origin: HTTPS_ORIGIN,
     });
@@ -271,8 +262,7 @@ describe("bffVerify — take the token off the response and hide it", () => {
 
     const result = await bffVerify({ body: { challengeId: "ch-1", code: "123456" }, origin: HTTPS_ORIGIN });
 
-    // The token was too long to store, so nothing is written — but the answer
-    // still contains it, and the page must never see it.
+    // The token was too long to store, so nothing is written
     expect(result.status).toBe(502);
     expect(result.cookie).toBeNull();
     expect(dataOf(result)).not.toHaveProperty("refreshToken");
@@ -288,15 +278,13 @@ describe("bffVerify — take the token off the response and hide it", () => {
     expect(result.status).toBe(200);
     expect(result.body).toMatchObject({ statusCode: 200, isSuccess: false });
     expect(result.cookie).toBeNull();
-    // An answer that does not even claim success is still an answer, and no
-    // answer may hand a refresh token to JavaScript.
+    // An answer that does not even claim success is still an answer
     expect(JSON.stringify(result.body)).not.toContain("refresh-1");
     expect(dataOf(result)).not.toHaveProperty("refreshToken");
   });
 
   it("passes a 200 whose body is not an envelope at all straight through, inventing nothing", async () => {
-    // A proxy or an HTML error page answers this way; the BFF's job is to relay,
-    // not to reinterpret a body it cannot read.
+    // A proxy or an HTML error page answers this way; the BFF's job is to relay
     forward.mockResolvedValue(upstream({ status: 200, body: "Service unavailable" }));
 
     const result = await bffVerify({ body: { challengeId: "ch-1", code: "123456" }, origin: HTTPS_ORIGIN });
@@ -540,8 +528,7 @@ describe("bffResponse — the only place a rotated token is ever written", () =>
     expect(response.headers.get("Set-Cookie")).toContain("SameSite=Lax");
     expect(response.headers.get("Set-Cookie")).toContain("Secure");
     expect(response.headers.get("Set-Cookie")).toContain("Max-Age=1209600");
-    // The cookie is the only carrier: the serialised body the browser parses
-    // must not contain the token anywhere.
+    // The cookie is the only carrier: the serialised body the browser parses // must not
     expect(await readBody(response)).not.toContain("refresh-1");
   });
 
@@ -600,8 +587,7 @@ describe("bffResponse — the only place a rotated token is ever written", () =>
       expect(line).toContain("nawy_refresh=;");
       expect(line).toContain("Max-Age=0");
     }
-    // A jar that holds the https form cannot be emptied by a plaintext answer,
-    // or the other way round; both have to be sent or the logout is a lie.
+    // A jar that holds the https form cannot be emptied by a plaintext answer
     expect(lines.some((line) => line.includes("Secure"))).toBe(true);
     expect(lines.some((line) => !line.includes("Secure"))).toBe(true);
   });

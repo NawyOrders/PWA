@@ -6,17 +6,7 @@ import { useApp } from "@/components/providers";
 import { useDialogFocus } from "@/hooks/use-dialog-focus";
 import { copyText } from "@/lib/clipboard";
 
-/**
- * Shows the verification code the moment it is requested, so a customer testing
- * the app without an SMS gateway can read it, copy it and paste it into the
- * six boxes — or hand it straight to the form with `onUse` when the clipboard
- * is unavailable (an in-app web view, an insecure origin, a denied permission).
- *
- * The code is real text (selectable, and copyable through the clipboard API
- * with an execCommand fallback), not an image or a scrambled string. It is only
- * ever rendered with a code the backend explicitly returned for testing
- * (`devOtpCode`) or the local demo code — never with a customer's live SMS code.
- */
+// Shows the verification code the moment it is requested
 export function OtpCodeDialog({
   code,
   channel,

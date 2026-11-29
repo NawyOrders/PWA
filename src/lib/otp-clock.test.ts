@@ -9,7 +9,7 @@ import {
 
 const NOW = Date.parse("2026-11-05T10:00:00Z");
 
-/** An `expiresAtUtc` the API would have sent `seconds` from the reference clock. */
+// An expiresAtUtc the API would have sent seconds from the reference clock
 function at(secondsFromNow: number): string {
   return new Date(NOW + secondsFromNow * 1000).toISOString();
 }
@@ -26,8 +26,7 @@ describe("codeSecondsLeft", () => {
   });
 
   it("falls back to the seconds field for a malformed timestamp rather than reading it as expired", () => {
-    // The same answer carries a usable lifetime, so the customer keeps the code
-    // the server actually issued instead of being told it already died.
+    // The same answer carries a usable lifetime
     expect(codeSecondsLeft({ expiresAtUtc: "tomorrow", expiresInSeconds: 240 }, NOW)).toBe(240);
     expect(codeSecondsLeft({ expiresAtUtc: "not a date at all", expiresInSeconds: 240 }, NOW)).toBe(240);
   });
@@ -44,8 +43,7 @@ describe("codeSecondsLeft", () => {
   });
 
   it("rounds an absolute deadline up and a reported duration down", () => {
-    // 59.2 seconds to a real deadline is still a minute the customer can use;
-    // a duration is never rounded up into time the server did not grant.
+    // 59.2 seconds to a real deadline is still a minute the customer can use
     expect(codeSecondsLeft({ expiresAtUtc: new Date(NOW + 59_200).toISOString() }, NOW)).toBe(60);
     expect(codeSecondsLeft({ expiresInSeconds: 59.9 }, NOW)).toBe(59);
   });

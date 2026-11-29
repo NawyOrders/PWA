@@ -70,7 +70,7 @@ function pick(lang: Lang, ar?: string | null, en?: string | null): string {
   return (first ?? "").trim() || (fallback ?? "").trim();
 }
 
-/** A single-item sale links straight to its product; anything else browses. */
+// A single-item sale links straight to its product; anything else browses
 function offerHref(kind: PromotionalOffer["kind"], items?: { menuItemId: string }[] | null): string {
   const first = items?.[0];
   return kind === "SingleItem" && first ? `/product/${first.menuItemId}` : "/categories";
@@ -110,9 +110,7 @@ export function PromoCarousel({ branchId }: { branchId?: string }) {
   const { t, lang } = useApp();
   const [index, setIndex] = useState(0);
   const touchStartX = useRef<number | null>(null);
-  /* The demo tenant keeps its marketing artwork; a live tenant shows only the
-     offers the dashboard publishes through `GET /api/v1/offers`, and the
-     carousel hides entirely while the feed is empty, loading or unavailable. */
+  // The demo tenant keeps its marketing artwork
   const demoOnly = authTransport() !== "live";
   const feed = useOffers(branchId, !demoOnly);
 

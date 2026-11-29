@@ -95,9 +95,7 @@ export function PaymentView() {
     const order = await placeOrder(method, receipt?.file ?? null);
     if (!order) {
       submittedRef.current = false;
-      // placeOrder already toasted the real reason (branch closed, payment
-      // method unavailable, ...). Only bounce to the cart when it is
-      // genuinely empty.
+      // placeOrder already toasted the real reason (branch closed
       if (lines.length === 0) {
         toast(t("سلتك فاضية"), "info");
         router.push("/cart");

@@ -1,12 +1,4 @@
-/**
- * The friendly 404 for a host that is not an active storefront.
- *
- * Middleware runs before React, so this response cannot use the app's
- * components. It is a tiny self-contained page with no scripts, no external
- * assets and no stack trace — exactly what an unknown or reserved slug should
- * see. The same message is rendered by `src/app/not-found.tsx` when the tenant
- * API itself answers `404 Tenant Not Found`.
- */
+// The friendly 404 for a host that is not an active storefront
 
 const HTML = `<!doctype html>
 <html lang="ar" dir="rtl">

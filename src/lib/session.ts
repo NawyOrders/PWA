@@ -1,24 +1,4 @@
-/**
- * Customer session: who is signed in, and what may be said about them.
- *
- * The two halves are deliberately separate, because they are stored in
- * different places.
- *
- *   - `CustomerSession` is *identity* (id, phone, name, email) and nothing
- *     else. It is what survives a reload, so it is the only thing that may live
- *     in `localStorage`.
- *   - `AccessGrant` is the bearer token. It lives in memory only: a JWT in
- *     storage is readable by any script on the origin, and the refresh cookie
- *     can mint a new one at any time, so there is nothing to gain from keeping
- *     it there.
- *   - The refresh token never appears in this file at all. The BFF routes in
- *     `src/app/api/auth/*` hold it in an httpOnly cookie, and rotation happens
- *     inside the cookie jar, out of JavaScript's reach.
- *
- * Storage is untrusted input, so every read is defensive: wrong shapes,
- * oversized strings and expired grants collapse to `null`, which the app reads
- * as "signed out".
- */
+// Customer session: who is signed in, and what may be said about them
 
 import { MAX_TOKEN_LENGTH, REQUEST_TIMEOUT_MS, isFatalRefreshError } from "@/lib/api";
 import type { CustomerSessionPayload, TokenPair } from "@/lib/api";
@@ -36,22 +16,14 @@ export type AccessGrant = {
   accessExpiresAt: number;
 };
 
-/** The shared token ceiling, so the cookie jar and this store refuse the same size. */
+// The shared token ceiling, so the cookie jar and this store refuse the same size
 const MAX_FIELD_LENGTH = 320;
 
 function text(value: unknown, max = MAX_FIELD_LENGTH): string {
   return typeof value === "string" ? value.slice(0, max) : "";
 }
 
-/**
- * Reads a token, or refuses to hold one.
- *
- * A token is opaque, so the only checks that make sense are shape checks: it is
- * a string, it is not absurdly large, and it has no whitespace in it. Truncating
- * instead of refusing would keep a corrupted value that authenticates as
- * nothing and fails as a confusing 401 much later, and whitespace is a header
- * injection risk the moment it is pasted into `Authorization`.
- */
+// Reads a token, or refuses to hold one
 function bearerToken(value: unknown): string {
   if (typeof value !== "string") return "";
   const trimmed = value.trim();
@@ -63,8 +35,7 @@ function expiryMs(expiresIn: number, expiresAtUtc: string, now: number): number 
   const fromUtc = Date.parse(expiresAtUtc);
   if (Number.isFinite(fromUtc) && fromUtc > now) return fromUtc;
   if (Number.isFinite(expiresIn) && expiresIn > 0) return now + expiresIn * 1000;
-  // No usable expiry: treat the grant as already stale so it gets refreshed or
-  // dropped instead of silently living forever.
+  // No usable expiry: treat the grant as already stale so it gets refreshed or // dropped
   return 0;
 }
 
@@ -90,14 +61,7 @@ export function grantFromTokens(pair: TokenPair, now = Date.now()): AccessGrant 
   return { accessToken, accessExpiresAt: expiryMs(pair.expiresIn, pair.expiresAtUtc, now) };
 }
 
-/**
- * Reads the persisted identity.
- *
- * Sessions stored before the refresh token moved into a cookie carry their own
- * copies of both tokens. They are ignored here, and `legacyRefreshToken` reports
- * the one that is still worth adopting — the app hands it to the BFF once, then
- * the storage copy is overwritten with identity only.
- */
+// Reads the persisted identity
 export type StoredSession = {
   identity: CustomerSession;
   legacyRefreshToken: string | null;
@@ -129,46 +93,23 @@ export function sessionIsExpired(grant: AccessGrant | null, now = Date.now()): b
   return grant === null || grant.accessExpiresAt <= now;
 }
 
-/**
- * True when the access token is gone or close enough to gone that the next
- * screen would be served a 401. Refreshing a minute early keeps the customer
- * from seeing it.
- */
+// True when the access token is gone or close enough to gone that the next screen would
 export function sessionNeedsRefresh(grant: AccessGrant | null, now = Date.now(), skewMs = 60_000): boolean {
   return grant === null || grant.accessExpiresAt - skewMs <= now;
 }
 
-/* -------------------------------------------------------------------------- */
-/* Single-flight refresh                                                      */
-/* -------------------------------------------------------------------------- */
+// Single-flight refresh
 
-/**
- * `/refresh` rotates the token every time it succeeds, and reusing a rotated
- * token is treated as theft: the whole family is revoked and everybody has to
- * sign in again. Two tabs refreshing at once — or two requests in one tab — is
- * therefore not an optimisation to avoid but a bug that logs the customer out.
- *
- * So: one refresh per tab (a shared promise) and one per browser (a lock in
- * `localStorage`, which is the only storage primitive every target shares).
- */
+// /refresh rotates the token every time it succeeds
 export type RefreshLock = {
   /** Claim the lock. False when another live holder owns it. */
   acquire: () => boolean;
   release: () => void;
-  /** True while any holder — including this one — has it claimed. */
+  // True while any holder, including this one, has it claimed
   held: () => boolean;
 };
 
-/**
- * A lock has to outlive the request it guards, by a clear margin.
- *
- * The refresh call itself is abandoned at `REQUEST_TIMEOUT_MS`; a lock that
- * expired before that would let a second tab rotate the same token family while
- * the first is still waiting for its answer, and the backend reads two
- * presentations of one family as theft — revoking every session the customer
- * has. Two timeouts is the smallest number that cannot be reached by a normal
- * slow response.
- */
+// A lock has to outlive the request it guards, by a clear margin
 const LOCK_TTL_MS = REQUEST_TIMEOUT_MS * 2;
 
 /** Another tab holds the refresh lock and will not give it up. */
@@ -185,12 +126,7 @@ function randomOwnerId(): string {
   return `tab-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-/**
- * The lock is a record, not a mutex: `acquire` writes its own id and re-reads,
- * so two tabs that claim at the same instant both see the winner's id and only
- * one of them proceeds. A holder that never released — a closed tab — expires
- * with the TTL, which keeps a crashed tab from signing nobody back in ever.
- */
+// The lock is a record, not a mutex: acquire writes its own id and re-reads
 export function createStorageRefreshLock(options: {
   key?: string;
   storage?: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null;
@@ -224,8 +160,7 @@ export function createStorageRefreshLock(options: {
 
   return {
     acquire() {
-      // No storage means no other tab can be seen, which in a single-tab world
-      // is exactly "uncontended": keep the lock interface and let the caller in.
+      // No storage means no other tab can be seen
       if (!storage) return true;
       const current = read();
       if (current && current.id !== id && now() - current.takenAt < ttlMs) return false;
@@ -242,8 +177,7 @@ export function createStorageRefreshLock(options: {
       try {
         storage.removeItem(key);
       } catch {
-        // A storage that refuses to delete still cannot trap this tab: the
-        // record expires on its own and any later holder waits it out.
+        // A storage that refuses to delete still cannot trap this tab
       }
     },
     held() {
@@ -260,14 +194,7 @@ export type RefreshCoordinator = {
   pending: () => boolean;
 };
 
-/**
- * One refresh at a time, shared by every caller in the tab and serialised
- * against every other tab.
- *
- * A tab that finds the lock held waits for it and then refreshes for itself:
- * the token another tab just minted lives in that tab's memory, so waiting for
- * the lock is about not clobbering the cookie, not about borrowing the result.
- */
+// One refresh at a time, shared by every caller in the tab and serialised against every
 export function createRefreshCoordinator(options: {
   request: () => Promise<TokenPair>;
   onRotated?: (grant: AccessGrant) => void;
@@ -280,9 +207,7 @@ export function createRefreshCoordinator(options: {
 }): RefreshCoordinator {
   const lock = options.lock ?? null;
   const pollMs = options.pollMs ?? 100;
-  // A waiter gives up exactly when the record it is waiting on is old enough to
-  // be stolen, so "the other tab is wedged" and "the other tab died" take the
-  // same amount of time to resolve.
+  // A waiter gives up exactly when the record it is waiting on is old enough to // be
   const maxWaitMs = options.maxWaitMs ?? LOCK_TTL_MS;
   const wait =
     options.wait ??
@@ -291,12 +216,7 @@ export function createRefreshCoordinator(options: {
 
   let inflight: Promise<AccessGrant> | null = null;
 
-  /**
-   * Gives up after `maxWaitMs` so a tab that died mid-refresh cannot wedge the
-   * others. The poll count is a second bound: a clock that stands still — a
-   * fake timer in a test, a throttled background tab — would otherwise keep the
-   * deadline check true forever and spin this loop.
-   */
+  // Gives up after maxWaitMs so a tab that died mid-refresh cannot wedge the others
   const maxPolls = Math.max(1, Math.ceil(maxWaitMs / Math.max(pollMs, 1)));
 
   async function waitForOtherTabs(): Promise<void> {
@@ -311,15 +231,10 @@ export function createRefreshCoordinator(options: {
   async function run(): Promise<AccessGrant> {
     await waitForOtherTabs();
     if (lock && !lock.acquire()) {
-      // Lost the race for the same window; the winner is on it, so wait for the
-      // lock to clear rather than firing a second rotation behind its back.
+      // Lost the race for the same window; the winner is on it
       await waitForOtherTabs();
       if (lock.held()) {
-        // Still held means the other tab is wedged, not slow. Rotating anyway
-        // is the exact failure this lock exists to prevent — two presentations
-        // of one family a second apart reads as theft, and the tenant revokes
-        // every session the customer holds. Failing is recoverable: nothing was
-        // spent, the cookie is untouched, and the next attempt is a retry.
+        // Still held means the other tab is wedged, not slow
         throw new RefreshLockedError();
       }
     }
@@ -349,25 +264,16 @@ export function createRefreshCoordinator(options: {
   };
 }
 
-/* -------------------------------------------------------------------------- */
-/* Authenticated fetch                                                        */
-/* -------------------------------------------------------------------------- */
+// Authenticated fetch
 
-/**
- * A `fetch` for tenant endpoints that need the bearer token.
- *
- * It reads the grant from a getter rather than a copy, refreshes at most once
- * per call, retries at most once, and gives up out loud (`onSignedOut`) if the
- * refreshed token is still refused. The counters are what make this safe: an
- * endpoint that always answers 401 must not turn into a retry loop.
- */
+// A fetch for tenant endpoints that need the bearer token
 export type AuthFetch = (input: string, init?: RequestInit) => Promise<Response>;
 
 export function createAuthFetch(options: {
   getGrant: () => AccessGrant | null;
   refresh: () => Promise<AccessGrant>;
   onSignedOut: () => void;
-  /** Paths are taken relative to the tenant API; absolute URLs pass through. */
+  // Paths are taken relative to the tenant API; absolute URLs pass through
   join?: (path: string) => string;
   fetchImpl?: typeof globalThis.fetch;
   /** Injected for tests, like the coordinator's clock. */
@@ -389,10 +295,7 @@ export function createAuthFetch(options: {
       try {
         grant = await options.refresh();
       } catch (error) {
-        // Only the backend saying "that token is dead" ends the session. An
-        // outage, an offline browser or a locked refresh is this call failing,
-        // not the customer being signed out — and wiping the identity here would
-        // turn one bad minute into a lost session.
+        // Only the backend saying "that token is dead" ends the session
         if (isFatalRefreshError(error)) options.onSignedOut();
         throw error;
       }

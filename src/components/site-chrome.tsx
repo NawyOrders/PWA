@@ -25,14 +25,10 @@ const noBottomNav = [
   "/about",
 ];
 const noFooter = ["/login", "/checkout", "/addresses", "/offline", "/help"];
-// Screens that already own a cart call-to-action would only double it up.
+// Screens that already own a cart call-to-action would only double it up
 const noCartBar = ["/cart", "/checkout", "/product", "/login", "/offline"];
 
-/**
- * Keeps the pinned cart bar from covering the last row of desktop content.
- * On mobile, only the bottom navigation needs clearance. The desktop footer
- * already sits below the content and gets its own clearance.
- */
+// Keeps the pinned cart bar from covering the last row of desktop content
 function cartBarSpacing(options: {
   hasBottomNav: boolean;
   hasCartBar: boolean;
@@ -56,8 +52,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
     closeLoginPrompt,
   } = useApp();
   const protectedPath = isProtectedPath(pathname);
-  // Never paint account/checkout content before the session has been restored:
-  // a signed-out visitor would otherwise see private UI for one frame.
+  // Never paint account/checkout content before the session has been restored
   const hideProtectedPage = protectedPath && (!ready || !loggedIn);
   const hideBottomNav =
     noBottomNav.some((path) => pathname === path || pathname.startsWith(`${path}/`)) ||

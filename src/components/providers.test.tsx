@@ -30,13 +30,7 @@ import type {
 import { TenantApiError } from "@/lib/tenant-menu";
 import type { CustomerSession } from "@/lib/session";
 
-/**
- * The provider talks to the tenant API only when a backend is wired up, so the
- * client is mocked here and one flag switches the whole app between the offline
- * demo, the contract simulator and the real backend. The same flag is what
- * `authTransport()` answers, because the provider asks it before adopting a
- * legacy token, before refreshing and before revoking on sign-out.
- */
+// The provider talks to the tenant API only when a backend is wired up
 const apiMode = vi.hoisted(() => ({ transport: "demo" as AuthTransport }));
 const api = vi.hoisted(() => ({
   fetchBranding: vi.fn(),
@@ -68,11 +62,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
   };
 });
 
-/**
- * What the provider is allowed to keep in storage: the identity and nothing
- * else. The access token is memory-only and the refresh token lives in an
- * httpOnly cookie the BFF routes own, so no fixture here can carry either.
- */
+// What the provider is allowed to keep in storage: the identity and nothing else
 const identity: CustomerSession = {
   customerId: "customer-1",
   phoneNumber: "+201012345678",
@@ -80,7 +70,7 @@ const identity: CustomerSession = {
   email: null,
 };
 
-/** A record written by a pre-cookie build, tokens and all, as found on disk. */
+// A record written by a pre-cookie build, tokens and all, as found on disk
 function legacyRecord() {
   return {
     ...identity,
@@ -90,7 +80,7 @@ function legacyRecord() {
   };
 }
 
-/** What `/otp/verify` hands the app after the BFF stripped the refresh token. */
+// What /otp/verify hands the app after the BFF stripped the refresh token
 function sessionPayload(
   options: Partial<CustomerSessionPayload> = {},
 ): CustomerSessionPayload {
@@ -104,7 +94,7 @@ function sessionPayload(
   };
 }
 
-/** A payload whose token is already inside the 60s safety window the provider watches. */
+// A payload whose token is already inside the 60s safety window the provider watches
 function dyingPayload(accessToken = "access-token"): CustomerSessionPayload {
   return sessionPayload({
     accessToken,
@@ -113,7 +103,7 @@ function dyingPayload(accessToken = "access-token"): CustomerSessionPayload {
   });
 }
 
-/** What `/api/auth/refresh` answers: a new access token, never a new refresh token. */
+// What /api/auth/refresh answers: a new access token, never a new refresh token
 function tokenPair(
   accessToken = "rotated-access",
   lifetimeMs = 900_000,
@@ -129,13 +119,7 @@ function tokenPair(
 
 const expiredSessionMessage = "انتهت الجلسة، سجّل الدخول تاني";
 
-/**
- * A refresh failure as the client actually reports one: an `AppError` carrying
- * the status the tenant sent and, when it sent one, the domain code. The
- * distinction the provider makes — the backend refusing a dead credential
- * versus the backend not answering at all — is only visible in those two
- * fields, so a bare `Error` here would test the wrong thing.
- */
+// A refresh failure as the client actually reports one
 function refusal(status: number, code: AuthErrorCode | null): AppError {
   return new AppError({
     kind:
@@ -147,7 +131,7 @@ function refusal(status: number, code: AuthErrorCode | null): AppError {
 
 type FetchCall = { url: string; init: RequestInit };
 
-/** Records every tenant call the auth fetch wrapper makes and answers with a status. */
+// Records every tenant call the auth fetch wrapper makes and answers with a status
 function stubFetch(statusFor: (call: FetchCall) => number): FetchCall[] {
   const calls: FetchCall[] = [];
   vi.stubGlobal(
@@ -174,11 +158,7 @@ async function app() {
   return hook;
 }
 
-/**
- * A new visitor starts with an empty basket. Tests that need lines in it put
- * the demo basket into storage first, the same way a returning visitor's
- * saved cart reaches the provider.
- */
+// A new visitor starts with an empty basket
 function seedStoredCart() {
   localStorage.setItem(storageKeys.cart, JSON.stringify(seedCart));
 }
@@ -188,11 +168,7 @@ async function seededApp() {
   return app();
 }
 
-/**
- * Every block that wires the backend flips the transport in its own `beforeEach`
- * and runs inside the mocked client; the offline demo is the default each test
- * starts from, so no suite can leak a live transport into the next one.
- */
+// Every block that wires the backend flips the transport in its own beforeEach and runs
 beforeEach(() => {
   couponValidate.mockReset();
   apiMode.transport = "demo";
@@ -224,8 +200,7 @@ describe("AppProvider — cart flow", () => {
       storageKeys.cart,
       JSON.stringify([
         { key: "beef-burger|", productId: "beef-burger", qty: 2, price: 120 },
-        // A stored line can carry anything a previous version wrote: extras
-        // that are not text are dropped rather than rendered.
+        // A stored line can carry anything a previous version wrote
         {
           key: "veggie-burger|",
           productId: "veggie-burger",
@@ -619,8 +594,7 @@ describe("AppProvider — order lifecycle", () => {
   });
 
   it("records a delivery order against the account address when the stored selection is gone", async () => {
-    // Storage is untrusted input: an id naming an address that no longer exists
-    // must not put `undefined` — or a deleted address — into a placed order.
+    // Storage is untrusted input: an id naming an address that no longer exists // must not
     localStorage.setItem(
       storageKeys.selectedAddress,
       JSON.stringify("deleted-address"),
@@ -811,8 +785,7 @@ describe("AppProvider — local account ownership", () => {
     expect(result.current.favorites).toEqual(seedFavorites);
     expect(result.current.orders).toHaveLength(seedOrders.length);
     expect(result.current.points).toBe(0);
-    // The slot is that customer's copy: the sign-out does not erase it, and the
-    // neutral view the device now shows is never written over it.
+    // The slot is that customer's copy: the sign-out does not erase it
     expect(localAccount(NORMALIZED)?.favorites).toEqual(["beef-burger"]);
     expect(localAccount(NORMALIZED)?.orders).toHaveLength(1);
     await waitFor(() =>
@@ -888,8 +861,7 @@ describe("AppProvider — local account ownership", () => {
   });
 
   it("attaches the data on screen to the signed-in identity when storage has no pointer", async () => {
-    // Storage written before account data had an owner: dropping it would lose
-    // a returning customer's history, so the identity signs for it instead.
+    // Storage written before account data had an owner
     localStorage.setItem(storageKeys.auth, "true");
     localStorage.setItem(
       storageKeys.favorites,
@@ -920,8 +892,7 @@ describe("AppProvider — local account ownership", () => {
     await waitFor(() =>
       expect(result.current.customer?.customerId).toBe("customer-1"),
     );
-    // The session's number owns the slot, not the profile the device happens to
-    // be showing: against the simulator the verified identity is the authority.
+    // The session's number owns the slot, not the profile the device happens to // be
     await waitFor(() =>
       expect(localAccount(identity.phoneNumber)?.favorites).toEqual(["fries"]),
     );
@@ -984,8 +955,7 @@ describe("AppProvider — local account ownership", () => {
     });
 
     const { result } = await app();
-    // The payload's phone is the slot's phone: only the transport guard stands
-    // between a real customer's history and a browser localStorage row.
+    // The payload's phone is the slot's phone
     act(() => result.current.login(sessionPayload()));
     await waitFor(() => expect(result.current.loggedIn).toBe(true));
 
@@ -1007,7 +977,7 @@ describe("AppProvider — local account ownership", () => {
     });
     expect(localStorage.getItem(storageKeys.accountPhone)).toBe("null");
 
-    // And a sign-out does not wipe what this device recorded for a real account.
+    // And a sign-out does not wipe what this device recorded for a real account
     act(() => result.current.logout());
     expect(result.current.orders).toHaveLength(recorded);
     expect(result.current.favorites).toContain("fries");
@@ -1229,7 +1199,7 @@ describe("AppProvider — tenant API session and branding", () => {
     expect(result.current.loggedIn).toBe(true);
     expect(result.current.customer).toEqual(identity);
 
-    // The write the provider itself performs: identity only, no token anywhere.
+    // The write the provider itself performs: identity only, no token anywhere
     await waitFor(() => {
       const stored = JSON.parse(
         localStorage.getItem(storageKeys.session)!,
@@ -1256,8 +1226,7 @@ describe("AppProvider — tenant API session and branding", () => {
     expect(result.current.loggedIn).toBe(true);
     await waitFor(() => expect(result.current.sessionStatus).toBe("active"));
 
-    // The boot recovery refresh is the only token mint, and it is cookie-based:
-    // called with no arguments, and its result never reaches storage.
+    // The boot recovery refresh is the only token mint, and it is cookie-based
     expect(api.refreshSession).toHaveBeenCalledTimes(1);
     expect(api.refreshSession).toHaveBeenCalledWith();
     expect(localStorage.getItem(storageKeys.session)).not.toContain(
@@ -1284,7 +1253,7 @@ describe("AppProvider — tenant API session and branding", () => {
     expect(orderCalls[0]!.url).toBe("https://api.test/api/v1/orders");
     expect(bearer(orderCalls[0]!)).toBe("Bearer rotated-access");
     expect(orderCalls[0]!.init.credentials).toBe("omit");
-    // One refresh for the whole life of the page: the request reused the boot grant.
+    // One refresh for the whole life of the page: the request reused the boot grant
     expect(api.refreshSession).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem(storageKeys.session)).not.toContain(
       "rotated-access",
@@ -1301,8 +1270,7 @@ describe("AppProvider — tenant API session and branding", () => {
     expect(api.attachStoredRefresh).toHaveBeenCalledWith("legacy-refresh");
     expect(result.current.customer).toEqual(identity);
 
-    // The same page load rewrites the record with the clean identity, so the
-    // copy in browser storage is gone as soon as the cookie jar has adopted it.
+    // The same page load rewrites the record with the clean identity
     await waitFor(() =>
       expect(JSON.parse(localStorage.getItem(storageKeys.session)!)).toEqual(
         identity,
@@ -1327,9 +1295,7 @@ describe("AppProvider — tenant API session and branding", () => {
       expect(api.attachStoredRefresh).toHaveBeenCalledTimes(1),
     );
 
-    // The recovery refresh reads the very cookie jar the adoption is still
-    // writing. Minting a token first would spend a request on a jar the browser
-    // has not been given yet, and answer a perfectly good session with a 401.
+    // The recovery refresh reads the very cookie jar the adoption is still // writing
     expect(api.refreshSession).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -1383,8 +1349,7 @@ describe("AppProvider — tenant API session and branding", () => {
       result.current.login(sessionPayload({ accessToken: "boot-access" })),
     );
 
-    // The tenant only accepts the rotated token, so every request born with the
-    // old one answers 401 and has to be retried.
+    // The tenant only accepts the rotated token
     const calls = stubFetch((call) =>
       bearer(call) === "Bearer rotated-access" ? 200 : 401,
     );
@@ -1454,8 +1419,7 @@ describe("AppProvider — tenant API session and branding", () => {
   });
 
   it("sends the rotated token, never the one it replaced", async () => {
-    // The refresh that answers is already in place before the dying token is
-    // handed over, so nothing can be sent with the token rotation replaced.
+    // The refresh that answers is already in place before the dying token is // handed
     api.refreshSession.mockResolvedValue(tokenPair("second-access"));
     const calls = stubFetch(() => 200);
 
@@ -1482,9 +1446,7 @@ describe("AppProvider — tenant API session and branding", () => {
     const { result } = await app();
     await waitFor(() => expect(result.current.loggedIn).toBe(false));
 
-    // One refused refresh, not a retry loop: the boot effect and the proactive
-    // effect join the same single-flight call, and a backend that has said "the
-    // token is dead" is never asked twice.
+    // One refused refresh, not a retry loop
     expect(api.refreshSession).toHaveBeenCalledTimes(1);
     expect(result.current.customer).toBeNull();
     expect(result.current.sessionStatus).toBe("signed-out");
@@ -1507,13 +1469,7 @@ describe("AppProvider — tenant API session and branding", () => {
     expect(await screen.findByText(expiredSessionMessage)).toBeInTheDocument();
   });
 
-  /**
-   * The backoff is a real 30-second timer, so these two tests own the clock.
-   * Under fake timers `waitFor` cannot help — testing-library only recognises
-   * jest's — so the clock is walked explicitly and every assertion is made
-   * after the walk, which is also the more honest statement of what is being
-   * proved: nothing happened *until* the window expired.
-   */
+  // The backoff is a real 30-second timer, so these two tests own the clock
   async function settle() {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
@@ -1536,8 +1492,7 @@ describe("AppProvider — tenant API session and branding", () => {
     const hook = renderAppHook(() => useApp());
     await settle();
 
-    // A 500 is not the backend refusing the credential, so the customer stays
-    // signed in — and the retry is a scheduled one rather than a loop.
+    // A 500 is not the backend refusing the credential, so the customer stays // signed in
     expect(api.refreshSession).toHaveBeenCalledTimes(1);
     expect(hook.result.current.loggedIn).toBe(true);
     expect(hook.result.current.sessionStatus).toBe("recovering");
@@ -1565,10 +1520,7 @@ describe("AppProvider — tenant API session and branding", () => {
     await settle();
     expect(hook.result.current.loggedIn).toBe(true);
 
-    // The first attempt plus exactly the bounded number of scheduled ones, each
-    // one window apart. Every retry in the budget leaves the customer signed
-    // in and recovering; a session stuck behind a dead backend with a
-    // nominally valid token is the worst of both, so the last one ends it.
+    // The first attempt plus exactly the bounded number of scheduled ones
     for (
       let attempt = 1;
       attempt < MAX_TRANSIENT_REFRESH_RETRIES;
@@ -1957,8 +1909,7 @@ describe("AppProvider — session status and the customer view", () => {
     );
     expect(result.current.sessionStatus).toBe("active");
 
-    // A refused request asks for a refresh; until the cookie store answers, the
-    // grant is neither live nor gone, and the guard needs to know which.
+    // A refused request asks for a refresh; until the cookie store answers
     const authFetch = result.current.authFetch;
     const request = authFetch("/api/v1/orders");
     await waitFor(() =>
@@ -2005,9 +1956,7 @@ describe("AppProvider — session status and the customer view", () => {
   });
 
   it("does not re-mint a grant the fetch wrapper already recovered", async () => {
-    // Loaded while the backend was unreachable, so boot recovery stood down;
-    // the first authenticated call is what mints the token, and afterwards the
-    // recovery effect must find the grant there and stay out of the way.
+    // Loaded while the backend was unreachable, so boot recovery stood down
     apiMode.transport = "demo";
     localStorage.setItem(storageKeys.session, JSON.stringify(identity));
 
@@ -2114,8 +2063,7 @@ describe("AppProvider — the account picture", () => {
 describe("AppProvider — delivery fee quote", () => {
   beforeEach(() => {
     apiMode.transport = "live";
-    // Live mode no longer seeds demo addresses, so the quote tests plant the
-    // address book the flow expects.
+    // Live mode no longer seeds demo addresses
     localStorage.setItem(storageKeys.addresses, JSON.stringify(savedAddresses));
     api.fetchBranding.mockResolvedValue({
       notModified: true,

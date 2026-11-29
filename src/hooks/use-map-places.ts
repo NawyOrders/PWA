@@ -134,11 +134,7 @@ export function useMapPlaces(
   return { places, searchNow, searching };
 }
 
-/**
- * Reverse-geocodes a point into a human label. The resolved name is kept per
- * point + language, so disabling the lookup (e.g. moving from the map to the
- * address form) never downgrades a real place name back to the offline guess.
- */
+// Reverse-geocodes a point into a human label
 export function useReversePlaceName(point: LatLng, lang: Lang, fallback: string, enabled = true) {
   const [resolved, setResolved] = useState<{ key: string; name: string } | null>(null);
   const key = `${point.lat.toFixed(5)},${point.lng.toFixed(5)},${lang}`;

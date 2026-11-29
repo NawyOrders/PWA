@@ -65,8 +65,7 @@ export function OrderTrackingView({ order }: { order: Order }) {
     { id: "home", lat: destinationPosition.lat, lng: destinationPosition.lng, variant: "pin", glyph: "home" },
   ];
 
-  // Completed steps map onto the final index; clamp so a fully delivered
-  // order never draws the progress line past the end of the track.
+  // Completed steps map onto the final index
   const progress = Math.min(completedSteps / (trackingSteps.length - 1), 1) * TRACK_SPAN;
 
   return (

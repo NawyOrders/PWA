@@ -9,8 +9,7 @@ const CORE = [
   "/images/banner.webp",
 ];
 
-// Account and checkout pages must never be written to the HTTP cache: a shared
-// device could otherwise see a previous customer's session shell after logout.
+// Account and checkout pages must never be written to the HTTP cache
 const PRIVATE_PREFIXES = [
   "/profile",
   "/checkout",

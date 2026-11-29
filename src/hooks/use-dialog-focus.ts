@@ -5,13 +5,7 @@ import { useEffect, useRef } from "react";
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/**
- * Accessibility lifecycle for a modal dialog:
- * - moves focus inside when it opens,
- * - traps Tab / Shift+Tab inside the panel,
- * - closes on Escape,
- * - locks page scroll and restores the previous focus on close.
- */
+// Accessibility lifecycle for a modal dialog: - moves focus inside when it opens
 export function useDialogFocus<T extends HTMLElement>(active: boolean, onClose?: () => void) {
   const ref = useRef<T>(null);
   const closeRef = useRef(onClose);

@@ -1,34 +1,4 @@
-/**
- * `AUTH_MOCK=true` — the tenant API contract, answered locally.
- *
- * The deployed Tenant API cannot complete this flow yet (every MediatR request
- * dies in dependency injection before reaching a handler), so the login screens
- * are built and tested against this module instead: it replays the documented
- * envelope, the documented codes, the documented rate limits and the documented
- * rotation rules, including the ones nobody can trigger on demand against a
- * real backend.
- *
- * It is unreachable from a production build by construction. `authTransport()`
- * in `src/lib/api.ts` only selects it while `process.env.NODE_ENV` is not
- * `production`, and that test is inlined at build time, so the bundler drops
- * this module from the production graph entirely. `assertMockAllowed()` below
- * repeats the same test inside every call that mints a credential, so a build
- * that somehow still reaches this code answers with a server error rather than
- * with a token nobody issued.
- *
- * What it mirrors, and what it deliberately does not
- * --------------------------------------------------
- * The browser never talks to the raw API for a credential: verify, refresh and
- * revoke go through the BFF, which keeps the refresh token in an httpOnly
- * cookie and strips it from the body. So the mock does the same — its `verify`
- * and `refresh` answers carry no `refreshToken`, and the token it "stores" is
- * the `cookie` field below. Testing against the mock exercises the same token
- * boundary as production.
- *
- * Timing is `Date.now()` throughout, so fake timers drive expiry, the rolling
- * rate-limit window and the 3600-second access token exactly the way the real
- * service does.
- */
+// AUTH_MOCK=true, the tenant API contract, answered locally
 
 import {
   AppError,
@@ -44,33 +14,24 @@ import { clearLocalCustomers, localCustomer, rememberLocalCustomer } from "@/lib
 import type { CompleteProfileData, CustomerSessionPayload, OtpPurpose, RequestOtpData, TokenPair } from "@/lib/api";
 
 const ACCESS_TOKEN_SECONDS = 3600;
-/**
- * Both lifetimes come from the contract module rather than being written out
- * again here: a simulator whose refresh token outlives the cookie that stores
- * it — or whose code lifetime differs from the countdown the screen shows — is
- * testing a system the real deployment is not.
- */
+// Both lifetimes come from the contract module rather than being written out again
 const REFRESH_TOKEN_DAYS = REFRESH_TOKEN_LIFETIME_DAYS;
 const OTP_MAX_ATTEMPTS = 5;
-/** Per phone: 5 requests in a rolling 3 minutes, then a 3-minute cooldown. */
+// Per phone: 5 requests in a rolling 3 minutes, then a 3-minute cooldown
 const PHONE_REQUEST_LIMIT = 5;
 const PHONE_WINDOW_MS = 180_000;
 const PHONE_COOLDOWN_SECONDS = 180;
-/** `OtpEndpoints`: 100 requests a minute across the whole deployment. */
+// OtpEndpoints: 100 requests a minute across the whole deployment
 const GLOBAL_REQUEST_LIMIT = 100;
 const GLOBAL_WINDOW_MS = 60_000;
 
-/**
- * Phones that make the mock answer with a documented failure instead of a
- * normal login. Numbers in the unassigned `+20 999 …` range, so none of them
- * can be a real customer.
- */
+// Phones that make the mock answer with a documented failure instead of a normal login
 export const MOCK_TEST_PHONES = {
-  /** No account: `404 Customer.NotFoundByPhone` when purpose is `Login`. */
+  // No account: 404 Customer.NotFoundByPhone when purpose is Login
   unknown: "+209999999911",
-  /** `409 Customer.Blocked`. */
+  // 409 Customer.Blocked
   blocked: "+209999999912",
-  /** `409 Customer.Inactive`. */
+  // 409 Customer.Inactive
   inactive: "+209999999913",
   /** A fresh number that registers on the first verify. */
   newCustomer: "+209999999914",
@@ -106,8 +67,7 @@ type MockToken = {
 let sequence = 0;
 function nextId(prefix: string): string {
   sequence += 1;
-  // Shaped like the API's GUIDs so nothing downstream learns to expect a
-  // shorter, test-only identifier.
+  // Shaped like the API's GUIDs so nothing downstream learns to expect a // shorter
   return `${prefix}-mock-${sequence.toString(36).padStart(4, "0")}`;
 }
 
@@ -117,11 +77,11 @@ const state = {
   customers: new Map<string, MockCustomer>(),
   challenges: new Map<string, MockChallenge>(),
   tokens: new Map<string, MockToken>(),
-  /** Refresh token families invalidated because a rotated token was replayed. */
+  // Refresh token families invalidated because a rotated token was replayed
   revokedFamilies: new Set<string>(),
   requestsByPhone: new Map<string, number[]>(),
   requestsGlobal: [] as number[],
-  /** Stand-in for the httpOnly cookie: only `refreshSession` reads it. */
+  // Stand-in for the httpOnly cookie: only refreshSession reads it
   cookie: null as string | null,
 };
 
@@ -129,10 +89,7 @@ function customerKey(phone: string): string {
   return phone.replace("+", "");
 }
 
-/**
- * Two of the reserved numbers stand for accounts that exist but may not sign
- * in, so they have to be in the store before the first verify looks them up.
- */
+// Two of the reserved numbers stand for accounts that exist but may not sign in
 function seedReservedCustomers(): void {
   state.customers.set(customerKey(MOCK_TEST_PHONES.blocked), {
     id: nextId("cus"),
@@ -159,25 +116,14 @@ function reset(): void {
   state.requestsByPhone.clear();
   state.requestsGlobal = [];
   state.cookie = null;
-  // The durable customer row is part of the simulated database: a reset that
-  // left it behind would let one test's registration answer the next test's
-  // login, and would leave a developer's device remembering a stranger.
+  // The durable customer row is part of the simulated database
   clearLocalCustomers();
   // The saved favorites, orders and points are part of that same database.
   clearLocalAccounts();
   seedReservedCustomers();
 }
 
-/**
- * The second lock on the door.
- *
- * `authTransport()` refuses to select the simulator in a production build, and
- * the bundler drops this module out of the production graph. That is a build
- * property, so it is worth restating as code: a call that does arrive here from
- * a production bundle — a stray import, a hand-written fetch, an env var set in
- * the wrong place — answers the way an unreachable endpoint answers rather than
- * minting a token nobody issued.
- */
+// The second lock on the door
 function assertMockAllowed(): void {
   if (process.env.NODE_ENV === "production") throw new AppError({ kind: "server", status: 500 });
 }
@@ -197,10 +143,7 @@ function fail(
   message: string,
   extra: { retryAfterSeconds?: number | null } = {},
 ): never {
-  // The API's own English text is kept beside the code the way the real
-  // envelope keeps it — it is what a developer reading a failure expects to
-  // find, and it is never rendered: the screens map the code through the
-  // catalog in src/lib/api.ts.
+  // The API's own English text is kept beside the code the way the real // envelope keeps
   throw new AppError({
     kind: kindForStatus(status),
     status,
@@ -214,8 +157,7 @@ function enforceRateLimits(phone: string, now: number): void {
   const global = state.requestsGlobal.filter((at) => now - at < GLOBAL_WINDOW_MS);
   state.requestsGlobal = global;
   if (global.length >= GLOBAL_REQUEST_LIMIT) {
-    // The policy limiter's answer carries no Retry-After, which the client has
-    // to survive with a default backoff rather than an instant retry.
+    // The policy limiter's answer carries no Retry-After
     fail(429, "RateLimit.Exceeded", "API rate limit exceeded. Maximum 100 requests per minute allowed.", {
       retryAfterSeconds: null,
     });
@@ -237,9 +179,7 @@ function enforceRateLimits(phone: string, now: number): void {
 function findCustomer(phone: string): MockCustomer | null {
   const known = state.customers.get(customerKey(phone));
   if (known) return known;
-  // A registration from an earlier page load is still this customer: the local
-  // table is the simulator's durable row, so logging in after a reload answers
-  // with the name the customer registered instead of demanding a new account.
+  // A registration from an earlier page load is still this customer
   const stored = localCustomer(phone);
   if (!stored) return null;
   const restored: MockCustomer = {
@@ -257,8 +197,7 @@ function upsertCustomer(phone: string, fullName: string): MockCustomer {
   const key = customerKey(phone);
   const existing = state.customers.get(key);
   if (existing) {
-    // Registration against a returning customer fills an empty name, which is
-    // what the guide says the API does — it never overwrites one.
+    // Registration against a returning customer fills an empty name
     if (!existing.fullName && fullName) {
       existing.fullName = fullName;
       rememberLocalCustomer(phone, existing.fullName, existing.id);
@@ -271,7 +210,7 @@ function upsertCustomer(phone: string, fullName: string): MockCustomer {
   return created;
 }
 
-/** Only reachable if a token outlived its customer; keeps rotation honest. */
+// Only reachable if a token outlived its customer; keeps rotation honest
 function customerById(id: string): MockCustomer {
   const found = [...state.customers.values()].find((customer) => customer.id === id);
   if (found) return found;
@@ -286,15 +225,7 @@ function customerById(id: string): MockCustomer {
   return orphan;
 }
 
-/**
- * Mints a refresh token and puts it in the simulated jar.
- *
- * `family` is the lineage, not the token: a brand-new session starts one, and
- * every rotation of that session stays inside it. That is the only way reuse
- * detection can mean anything — revoking "the whole family" has to reach the
- * successor token too, or a stolen token and the legitimate one live side by
- * side and the customer is never signed out.
- */
+// Mints a refresh token and puts it in the simulated jar
 function issueTokens(customer: MockCustomer, now: number, family?: string): MockToken {
   const token: MockToken = {
     value: `${customer.id}.${nextId("rt")}`,
@@ -310,12 +241,10 @@ function issueTokens(customer: MockCustomer, now: number, family?: string): Mock
 }
 
 function accessTokenFor(customer: MockCustomer): string {
-  // Not a JWT — and that is fine, because nothing in the app decodes it. It is
-  // opaque for exactly the same reason the real one is treated as opaque.
+  // Not a JWT, and that is fine, because nothing in the app decodes it
   return `mock.${customer.id}.${nextId("jwt")}`;
 }
 
-/* -------------------------------------------------------------------------- */
 
 async function requestOtp(options: {
   phoneNumber: string;
@@ -335,18 +264,14 @@ async function requestOtp(options: {
   if (channel !== "sms" && channel !== "whatsapp") {
     fail(422, "Auth.InvalidChannel", "Channel must be Sms or WhatsApp.");
   }
-  // The API's own normaliser requires between 8 and 15 digits after the "+".
+  // The API's own normaliser requires between 8 and 15 digits after the "+"
   if (!phone || digits.length < 8 || digits.length > 15) {
     fail(422, "Customer.InvalidPhoneNumber", "Phone number must contain between 8 and 15 digits.");
   }
 
   enforceRateLimits(phone, now);
 
-  // A missing CSPRNG is not a reason to mint a guessable code. A fixed stand-in
-  // would be a master key — every account in the simulator opens to one number
-  // anybody can read in the source — so the honest answer is the one a real
-  // gateway with a broken generator gives, and the screen falls back to its
-  // generic failure message.
+  // A missing CSPRNG is not a reason to mint a guessable code
   const code = generateOtpCode(OTP_LENGTH);
   if (!code) throw new AppError({ kind: "server", status: 500 });
 
@@ -365,9 +290,7 @@ async function requestOtp(options: {
     challengeId: challenge.id,
     expiresAtUtc: new Date(challenge.expiresAt).toISOString(),
     expiresInSeconds: OTP_LIFETIME_SECONDS,
-    // The mock stands in for a Development tenant API, where the backend does
-    // expose the code. Production UI must still treat it as absent, and the
-    // screen's own gate is what enforces that.
+    // The mock stands in for a Development tenant API
     devOtpCode: challenge.code,
   };
 }
@@ -391,8 +314,7 @@ async function verifyOtp(options: {
   const code = (options.code ?? "").trim();
   if (code !== challenge.code) {
     challenge.attempts += 1;
-    // The fifth wrong answer is the documented 409, not a 422: from that moment
-    // the challenge is dead and the customer has to ask for a new code.
+    // The fifth wrong answer is the documented 409, not a 422
     if (challenge.attempts >= OTP_MAX_ATTEMPTS) {
       fail(409, "Customer.OtpMaxAttemptsExceeded", "Too many incorrect attempts.");
     }
@@ -439,8 +361,7 @@ async function refreshSession(): Promise<TokenPair> {
   }
   if (presented.expiresAt <= now) fail(401, "RefreshToken.Expired", "The refresh token has expired.");
   if (presented.used) {
-    // Replaying a token that was already exchanged means somebody is holding a
-    // copy, so the whole family goes and the customer signs in again.
+    // Replaying a token that was already exchanged means somebody is holding a // copy
     state.revokedFamilies.add(presented.family);
     for (const token of state.tokens.values()) {
       if (token.family === presented.family) token.revoked = true;
@@ -451,8 +372,7 @@ async function refreshSession(): Promise<TokenPair> {
 
   const owner = customerById(presented.customerId);
   presented.used = true;
-  // Rotation stays in the same family: that is what lets a replay revoke the
-  // lineage instead of only the token that was replayed.
+  // Rotation stays in the same family: that is what lets a replay revoke the // lineage
   const next = issueTokens(owner, now, presented.family);
   return {
     accessToken: accessTokenFor(owner),
@@ -487,8 +407,7 @@ async function completeProfile(options: {
   customer.email = email;
   rememberLocalCustomer(customer.phone, customer.fullName, customer.id);
 
-  // Completion rotates the session the same way refresh does: the caller gets a
-  // new access token and the cookie's token is replaced.
+  // Completion rotates the session the same way refresh does
   presented.used = true;
   const next = issueTokens(customer, now, presented.family);
   return {
@@ -524,8 +443,7 @@ async function revokeSession(): Promise<void> {
     return;
   }
   if (token.revoked || state.revokedFamilies.has(token.family)) {
-    // Already logged out is still logged out: the client treats this code as a
-    // success and clears its own state either way.
+    // Already logged out is still logged out
     fail(409, "RefreshToken.AlreadyRevoked", "This refresh token was already revoked.");
   }
   token.revoked = true;
@@ -539,7 +457,7 @@ export const authMock = {
   refreshSession,
   revokeSession,
   reset,
-  /** Lets a test read the simulated cookie jar without pretending it is a browser API. */
+  // Lets a test read the simulated cookie jar without pretending it is a browser API
   peekCookie: () => state.cookie,
   /** Puts a stale token in the "cookie" to drive reuse and expiry cases. */
   pokeCookie: (value: string | null) => {

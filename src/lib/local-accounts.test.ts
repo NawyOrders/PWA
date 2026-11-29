@@ -8,12 +8,7 @@ import {
 } from "@/lib/local-accounts";
 import { storageKeys } from "@/lib/storage";
 
-/**
- * The local account table is the only durable history the two offline
- * transports keep, so its contract is small and strict: one slot per phone,
- * holding that customer's own favorites, orders and points — and nothing that
- * belongs to anybody else ever comes back out of it.
- */
+// The local account table is the only durable history the two offline transports keep
 
 const PHONE = "+201012345678";
 const OTHER = "+201198765432";
@@ -74,8 +69,7 @@ describe("rememberLocalAccount / localAccount", () => {
   });
 
   it("hands the list contents back untrusted, for the domain decoders to validate", () => {
-    // The store checks the containers; product ids, order fields and line items
-    // are the provider's decoders' job, exactly as they are for visible state.
+    // The store checks the containers; product ids
     localStorage.setItem(
       storageKeys.localAccounts,
       JSON.stringify({

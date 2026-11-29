@@ -2,10 +2,8 @@ import type { Order, PaymentMethodId } from "@/lib/data";
 import type { AuthFetch } from "@/lib/session";
 import { TenantApiError, tenantRequest } from "@/lib/tenant-menu";
 
-/* -------------------------------------------------------------------------- */
-/* Orders: the tenant owns the order, so the storefront writes it and reads it */
-/* back instead of keeping a private list in the browser.                     */
-/* -------------------------------------------------------------------------- */
+// Orders: the tenant owns the order, so the storefront writes it and reads it
+// back instead of keeping a private list in the browser
 
 /** One cart line, in the ids the tenant's menu actually uses. */
 export type PlaceOrderLine = {
@@ -26,7 +24,7 @@ export type PlaceOrderPayload = {
   couponCode: string | null;
 };
 
-/** `POST /api/v1/orders` — the tenant's own answer, including its totals. */
+// POST /api/v1/orders, the tenant's own answer, including its totals
 export type PlacedOrder = {
   orderNumber?: string | null;
   status?: string | null;
@@ -39,7 +37,7 @@ export type PlacedOrder = {
   total?: number | null;
 };
 
-/** `GET /api/v1/orders/my-orders` item. Line items are not part of the list. */
+// GET /api/v1/orders/my-orders item
 export type CustomerOrderDto = {
   orderId: string;
   orderNumber?: string | null;
@@ -53,7 +51,7 @@ export type CustomerOrderDto = {
   createdAtUtc: string;
 };
 
-/** `POST /payment-proof/upload-url` answer: where to PUT the receipt image. */
+// POST /payment-proof/upload-url answer: where to PUT the receipt image
 export type ProofUploadTarget = {
   objectKey?: string | null;
   uploadUrl?: string | null;
@@ -70,10 +68,7 @@ type Paged<T> = {
   totalPages: number;
 };
 
-/* Order status codes, from the tenant API reference:
-   0 New, 1 Accepted, 2 Rejected, 3 Preparing, 4 Ready, 5 OutForDelivery,
-   6 Completed, 7 CancelledByRestaurant, 8 Closed. The storefront groups them
-   into "still with the restaurant" and "finished". */
+// Order status codes, from the tenant API reference: 0 New, 1 Accepted, 2 Rejected
 const FINISHED_STATUSES = new Set([5, 6, 8]);
 const CANCELLED_STATUSES = new Set([2, 7]);
 
@@ -100,11 +95,7 @@ function formatOrderDate(createdAtUtc: string, lang: "ar" | "en"): string {
   }).format(new Date(created));
 }
 
-/**
- * Maps the customer's server-side history into the rows the orders screen
- * renders. The list endpoint returns no line items, so the row names the
- * fulfilment instead of inventing a dish.
- */
+// Maps the customer's server-side history into the rows the orders screen renders
 export function customerOrders(items: CustomerOrderDto[], lang: "ar" | "en"): Order[] {
   return items.map((item) => {
     const id = item.orderNumber?.trim() || item.orderId.slice(0, 8);
@@ -136,14 +127,14 @@ export function customerOrders(items: CustomerOrderDto[], lang: "ar" | "en"): Or
   });
 }
 
-/** A v4 uuid for one checkout attempt, with a fallback for older browsers. */
+// A v4 uuid for one checkout attempt, with a fallback for older browsers
 export function idempotencyKey(): string {
   const uuid = globalThis.crypto?.randomUUID;
   if (typeof uuid === "function") return uuid.call(globalThis.crypto);
   return `ab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
-/** `POST /api/v1/coupons/validate` — the server's own discount preview. */
+// POST /api/v1/coupons/validate, the server's own discount preview
 export type CouponQuote = {
   couponId?: string | null;
   code: string;
@@ -152,7 +143,7 @@ export type CouponQuote = {
   endsAtUtc?: string | null;
 };
 
-/** Why a coupon was refused, in the customer's words (Arabic source text). */
+// Why a coupon was refused, in the customer's words (Arabic source text)
 export function couponErrorMessage(error: unknown): string {
   if (error instanceof TenantApiError) {
     const keys = Object.keys(error.errors ?? {}).join(" ");
@@ -178,11 +169,7 @@ export const couponApi = {
 };
 
 export const orderApi = {
-  /**
-   * `POST /api/v1/orders` refuses a request without an `Idempotency-Key`
-   * header. The key also makes a retried submit land on the same order instead
-   * of placing a second one.
-   */
+  // POST /api/v1/orders refuses a request without an Idempotency-Key header
   place: (payload: PlaceOrderPayload, authFetch: AuthFetch, key: string) =>
     tenantRequest<PlacedOrder>(
       "/api/v1/orders",
@@ -228,10 +215,7 @@ export const orderApi = {
     ),
 };
 
-/**
- * Sends the receipt image to the order the customer just placed. The place
- * response only carries the order number, so the uuid comes from my-orders.
- */
+// Sends the receipt image to the order the customer just placed
 export async function uploadPaymentProof(
   authFetch: AuthFetch,
   orderNumber: string,

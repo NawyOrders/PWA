@@ -5,13 +5,7 @@ import { readStorage, writeStorage } from "@/lib/storage";
 
 type Decoder<T> = (stored: unknown, fallback: T) => T;
 
-/**
- * useState backed by localStorage.
- *
- * Rendering starts from `initial` (safe on the server), hydrates once after
- * mount, and only writes after hydration so seed data cannot overwrite a
- * returning customer's saved state.
- */
+// useState backed by localStorage
 export function usePersistentState<T>(
   key: string,
   initial: T,

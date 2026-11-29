@@ -53,7 +53,7 @@ const emptyDraft: Draft = {
   label: "",
 };
 
-/** Labelled input with the filled/empty tick badge shown in the address form. */
+// Labelled input with the filled/empty tick badge shown in the address form
 function DetailsField({
   label,
   value,
@@ -91,11 +91,7 @@ function DetailsField({
   );
 }
 
-/**
- * Delivery-location picker: bottom sheet with saved addresses on mobile and a
- * centered dialog on desktop. Stages: pick from saved list, drop a pin on the
- * map, then fill address details before saving.
- */
+// Delivery-location picker: bottom sheet with saved addresses on mobile and a centered
 export function LocationPicker({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t, lang, addresses, selectedAddressId, selectAddress, addAddress, toast } = useApp();
   const [stage, setStage] = useState<Stage>("sheet");

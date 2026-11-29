@@ -334,7 +334,7 @@ const en: Record<string, string> = {
   "متصفحك مش بيقدر يولّد كود آمن، جرب متصفح تاني":
     "Your browser cannot generate a secure code, please try another browser",
 
-  // login — copyable code popup
+  // login, copyable code popup
   "جارٍ إرسال الكود": "Sending the code...",
   "إظهار الكود": "Show the code",
   "كود التحقق جاهز": "Your verification code is ready",
@@ -352,7 +352,7 @@ const en: Record<string, string> = {
   "اتركه فاضي لو مسجل قبلي": "Leave it empty if you already have an account",
   "اكتب اسمك بالكامل": "Enter your full name",
 
-  // login — sign in or register over the same OTP flow
+  // login, sign in or register over the same OTP flow
   "عندك حساب عندنا؟": "Do you already have an account?",
   "حساب جديد": "New account",
   "أنشئ حساب جديد": "Create a new account",
@@ -364,7 +364,7 @@ const en: Record<string, string> = {
   "الكود صالح لمدة": "The code is valid for",
   "تواصل مع خدمة العملاء": "Contact customer support",
 
-  // tenant API errors — the API's own English messages are never shown
+  // tenant API errors, the API's own English messages are never shown
   "مفيش اتصال بالإنترنت، جرب تاني": "No internet connection, please try again",
   "السيرفر بياخد وقت طويل، جرب تاني": "The server is taking too long, please try again",
   "بيانات الطلب غير صحيحة": "The request details are invalid",

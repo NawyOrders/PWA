@@ -53,7 +53,7 @@ export type DailyRecurringOffer = {
   items?: OfferItem[] | null;
 };
 
-/** `GET /api/v1/offers` payload: everything the storefront can advertise now. */
+// GET /api/v1/offers payload: everything the storefront can advertise now
 export type OffersFeed = {
   resolvedBranchId?: string | null;
   promotionalOffers?: PromotionalOffer[] | null;

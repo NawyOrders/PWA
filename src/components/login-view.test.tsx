@@ -15,11 +15,7 @@ import { storageKeys } from "@/lib/storage";
 
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
 
-/**
- * The same screen runs in two worlds: the offline demo (no base URL) and the
- * tenant API. `apiMode` flips which one the mocked client reports, so both
- * paths get covered without ever touching the network.
- */
+// The same screen runs in two worlds: the offline demo (no base URL) and the tenant API
 const apiMode = vi.hoisted(() => ({ configured: false }));
 const api = vi.hoisted(() => ({
   requestOtp: vi.fn(),
@@ -30,12 +26,7 @@ const api = vi.hoisted(() => ({
   attachStoredRefresh: vi.fn(),
 }));
 
-/**
- * The demo code is random, so the suite drives the generator from here: a fixed
- * value keeps the long-standing "123456" assertions readable, changing it
- * between requests proves the screen really re-reads it, and an empty one
- * simulates a browser with no cryptographic source.
- */
+// The demo code is random, so the suite drives the generator from here
 const fakeOtp = vi.hoisted(() => ({ code: "123456" }));
 
 vi.mock("@/lib/otp", async (importOriginal) => {
@@ -43,12 +34,7 @@ vi.mock("@/lib/otp", async (importOriginal) => {
   return { ...actual, generateOtpCode: () => fakeOtp.code };
 });
 
-/**
- * `authTransport` is mocked rather than left to the environment because it is
- * what the screen branches on: `demo` mints and answers a code in the browser,
- * anything else goes to the API. Past that boundary every call is a plain
- * function mock, so a test can say exactly which request the screen made.
- */
+// authTransport is mocked rather than left to the environment because it is what the
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return {
@@ -91,9 +77,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-/* -------------------------------------------------------------------------- */
-/* Fixtures                                                                   */
-/* -------------------------------------------------------------------------- */
+// Fixtures
 
 type Challenge = {
   challengeId: string;
@@ -102,13 +86,7 @@ type Challenge = {
   devOtpCode: string | null;
 };
 
-/**
- * A challenge the countdowns can be read off. `expiresAtUtc` is left empty on
- * purpose: the documented `expiresInSeconds` is then what the screen counts
- * down from, and a written-down timestamp would quietly age out of date and
- * turn every timer into whatever the fallback happens to be. The one case that
- * cares about an absolute expiry sets it itself.
- */
+// A challenge the countdowns can be read off
 function challenge(overrides: Partial<Challenge> = {}): Challenge {
   return {
     challengeId: "challenge-1",
@@ -119,11 +97,7 @@ function challenge(overrides: Partial<Challenge> = {}): Challenge {
   };
 }
 
-/**
- * What `/auth/otp/verify` answers. The refresh token is not in it: the app
- * server put that in an httpOnly cookie and handed the same envelope back with
- * the token taken out.
- */
+// What /auth/otp/verify answers
 const sessionPayload: CustomerSessionPayload = {
   customerId: "customer-1",
   phoneNumber: "+201012345678",
@@ -135,11 +109,7 @@ const sessionPayload: CustomerSessionPayload = {
   expiresAtUtc: "2026-11-05T10:15:00Z",
 };
 
-/**
- * A failure built the way `src/lib/api.ts` builds one now: a single options
- * object, the domain `code` the catalog names, `fieldErrors` keyed by the API's
- * own property names, and `retryAfterSeconds` when the server said how long.
- */
+// A failure built the way src/lib/api.ts builds one now: a single options object
 function apiError(options: {
   kind: AppErrorKind;
   status: number;
@@ -160,20 +130,14 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-/** A request that never finishes, for proving nothing re-submits behind it. */
+// A request that never finishes, for proving nothing re-submits behind it
 function pendingForever(): Promise<never> {
   return new Promise<never>(() => undefined);
 }
 
-/* -------------------------------------------------------------------------- */
-/* Queries                                                                    */
-/* -------------------------------------------------------------------------- */
+// Queries
 
-/**
- * The boxes are found by the label the screen gives each one, which is also the
- * requirement itself: a code split over six inputs is only usable — by a screen
- * reader or by `getByRole` — if a digit's box can be named.
- */
+// The boxes are found by the label the screen gives each one
 function otpInputs(): HTMLInputElement[] {
   return screen.getAllByRole("textbox", {
     name: /خانة الكود/,
@@ -190,7 +154,7 @@ function verifyButton(): HTMLButtonElement {
   }) as HTMLButtonElement;
 }
 
-/** While a verify is open the submit button is a spinner, so it has its own name. */
+// While a verify is open the submit button is a spinner, so it has its own name
 function busyVerifyButton(): HTMLButtonElement {
   return screen.getByRole("button", {
     name: "جارٍ تسجيل الدخول",
@@ -211,7 +175,7 @@ function resendRow(): HTMLElement {
   return screen.getByText(/إعادة الإرسال بعد|معاودة الطلب بعد/);
 }
 
-/** Every failure the screen shows is a `role="alert"`; the toast repeats the same sentence. */
+// Every failure the screen shows is a role="alert"; the toast repeats the same sentence
 function alerts(): string {
   return screen
     .queryAllByRole("alert")
@@ -243,7 +207,7 @@ function codeValues(): string[] {
   return otpInputs().map((input) => input.value);
 }
 
-/** The form's own submit path — what the browser's implicit submission reaches. */
+// The form's own submit path, what the browser's implicit submission reaches
 function submitForm() {
   const form = document.querySelector("form");
   if (!(form instanceof HTMLFormElement))
@@ -251,11 +215,7 @@ function submitForm() {
   fireEvent.submit(form);
 }
 
-/**
- * Closes the copyable popup, which is where focus is parked while it is open.
- * Tests that type into the boxes do this first so nothing is competing with the
- * dialog for focus.
- */
+// Closes the copyable popup, which is where focus is parked while it is open
 async function closeCodeDialog(user: ReturnType<typeof userEvent.setup>) {
   await user.click(
     within(screen.getByRole("dialog")).getByRole("button", { name: "إغلاق" }),
@@ -282,11 +242,9 @@ beforeEach(() => {
   api.attachStoredRefresh.mockResolvedValue(undefined);
 });
 
-/* -------------------------------------------------------------------------- */
-/* Driving the screen                                                         */
-/* -------------------------------------------------------------------------- */
+// Driving the screen
 
-/** The offline demo path: the app is its own gateway and hands the code back. */
+// The offline demo path: the app is its own gateway and hands the code back
 async function requestCode(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText("رقم الموبايل"), "01012345678");
   await user.click(sendButton());
@@ -303,11 +261,7 @@ async function requestApiCode(
   await waitFor(() => expect(api.requestOtp).toHaveBeenCalled());
 }
 
-/**
- * The same step with the clock under the test's control. Bulk-advancing the
- * faked clock only moves one second at a time — each countdown reschedules
- * itself from the render its own tick caused — so seconds are walked.
- */
+// The same step with the clock under the test's control
 async function tick(ms: number) {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(ms);
@@ -364,8 +318,7 @@ describe("LoginView", () => {
       expect(input).toHaveAttribute("inputmode", "numeric");
       expect(input).toHaveAttribute("maxlength", "1");
     }
-    // The digits are Latin numerals inside an RTL page, so the row is LTR — and
-    // the row is a named group, not six unlabelled boxes.
+    // The digits are Latin numerals inside an RTL page, so the row is LTR
     const codeGroup = screen.getByRole("group", { name: "كود التحقق" });
     expect(codeGroup).toHaveAttribute("dir", "ltr");
     expect(within(codeGroup).getAllByRole("textbox")).toHaveLength(6);
@@ -387,7 +340,7 @@ describe("LoginView", () => {
     renderApp(<LoginView />);
 
     await waitFor(() => expect(otpInputs()).toHaveLength(6));
-    // Implicit submission reaches the submitter even though its button is locked.
+    // Implicit submission reaches the submitter even though its button is locked
     submitForm();
 
     expect(alerts()).toContain("اطلب كود التحقق الأول");
@@ -402,7 +355,7 @@ describe("LoginView", () => {
 
     for (const input of otpInputs()) expect(input).toBeEnabled();
     expect(resendRow()).toHaveTextContent("إعادة الإرسال بعد");
-    // A demo code lives exactly as long as the resend window: both read 00:45.
+    // A demo code lives exactly as long as the resend window: both read 00:45
     expect(codeValidity()).toHaveTextContent("00:45");
     expect(screen.getAllByText("00:45")).toHaveLength(2);
     expect(screen.queryAllByRole("alert")).toHaveLength(0);
@@ -509,9 +462,7 @@ describe("LoginView typing the code", () => {
 
     await requestApiCode(user);
 
-    // The screen hands the first box focus ~120ms after the challenge lands.
-    // Typing before that timer fires lets it steal the caret back out of box 2,
-    // so the test waits for the step it is about to exercise.
+    // The screen hands the first box focus ~120ms after the challenge lands
     await waitFor(() => expect(otpInputs()[0]).toHaveFocus());
 
     await user.type(otpInputs()[0], "2");
@@ -553,8 +504,7 @@ describe("LoginView typing the code", () => {
   });
 
   it("submits a typed code exactly once", async () => {
-    // The clock is frozen and the answer is held open: the guard has to be the
-    // submit itself, not a lucky gap between two renders.
+    // The clock is frozen and the answer is held open
     vi.useFakeTimers();
     const open = deferred<CustomerSessionPayload>();
     api.requestOtp.mockResolvedValue(challenge({ devOtpCode: null }));
@@ -573,8 +523,7 @@ describe("LoginView typing the code", () => {
       fullName: "",
     });
 
-    // The other two ways step two can start: the button and the browser's
-    // implicit submission on the last box.
+    // The other two ways step two can start
     fireEvent.click(busyVerifyButton());
     submitForm();
     await tick(1);
@@ -591,13 +540,7 @@ describe("LoginView typing the code", () => {
   });
 
   it("never re-sends a code the backend already accepted", async () => {
-    // The auto-submit effect re-runs whenever `verify` changes identity, and
-    // `verify` changes every second because the countdown is in its deps. So a
-    // challenge that was just spent, with the redirect still catching up, used
-    // to be verified again on each tick — one login, four `verifyOtp` calls and
-    // a `409 Customer.OtpAlreadyUsed` waiting for the customer who already got
-    // in. The digits are burned with the challenge, so there is nothing left to
-    // re-submit.
+    // The auto-submit effect re-runs whenever verify changes identity
     vi.useFakeTimers();
     api.requestOtp.mockResolvedValue(challenge({ devOtpCode: null }));
     api.verifyOtp.mockResolvedValue(sessionPayload);
@@ -610,15 +553,12 @@ describe("LoginView typing the code", () => {
     expect(api.verifyOtp).toHaveBeenCalledTimes(1);
     expect(codeValues()).toEqual(["", "", "", "", "", ""]);
 
-    // The redirect is the app's job, not this screen's; the countdown keeps
-    // ticking while it is pending.
+    // The redirect is the app's job, not this screen's
     await tickSeconds(3);
 
     expect(api.verifyOtp).toHaveBeenCalledTimes(1);
 
-    // Even an impatient customer cannot reach the network a second time for the
-    // same challenge: retyping the six digits they just used is caught by the
-    // spent-challenge guard, not by luck about which render ran first.
+    // Even an impatient customer cannot reach the network a second time for the // same
     fillCode("246810");
     await tick(1);
     expect(api.verifyOtp).toHaveBeenCalledTimes(1);
@@ -692,8 +632,7 @@ describe("LoginView typing the code", () => {
 
     await sendWithClock();
 
-    // The absolute expiry is the truth: the duration in the same response
-    // started counting when the request was made, not when it was read.
+    // The absolute expiry is the truth: the duration in the same response // started
     expect(codeValidity()).toHaveTextContent("00:30");
     expect(screen.queryByText("02:00")).not.toBeInTheDocument();
   });
@@ -747,8 +686,7 @@ describe("LoginView typing the code", () => {
 
     pasteCode("246810999");
     expect(otpInputs()).toHaveLength(6);
-    // The digits past six are dropped, not wrapped into the boxes they do not
-    // belong to.
+    // The digits past six are dropped, not wrapped into the boxes they do not // belong to
     expect(codeValues()).toEqual(["2", "4", "6", "8", "1", "0"]);
   });
 
@@ -779,8 +717,7 @@ describe("LoginView typing the code", () => {
     otpInputs()[4].focus();
     expect(otpInputs()[4]).toHaveFocus();
 
-    // On a filled box a backspace clears that box (the browser takes the
-    // character) and leaves the caret there — the customer is still editing it.
+    // On a filled box a backspace clears that box
     fireEvent.keyDown(otpInputs()[4], { key: "Backspace" });
     expect(otpInputs()[4]).toHaveFocus();
     fireEvent.change(otpInputs()[4], { target: { value: "" } });
@@ -985,7 +922,7 @@ describe("LoginView against the tenant API", () => {
       fullName: "Nawy Guest",
       email: null,
     });
-    // The tokens belong in the httpOnly cookie, not in anything a script can read.
+    // The tokens belong in the httpOnly cookie, not in anything a script can read
     expect(storedSession()).not.toMatch(/access-token|refresh-token/);
     expect(localStorage.getItem(storageKeys.auth)).not.toBe("true");
   });
@@ -1058,9 +995,7 @@ describe("LoginView against the tenant API", () => {
     );
   });
 
-  /* ------------------------------------------------------------------------ */
-  /* Resend, cooldown and the two buttons that gate it                        */
-  /* ------------------------------------------------------------------------ */
+  // Resend, cooldown and the two buttons that gate it
 
   it("locks the send button while the request is in flight", async () => {
     vi.useFakeTimers();
@@ -1101,7 +1036,7 @@ describe("LoginView against the tenant API", () => {
 
     await sendWithClock();
 
-    // A 20-second code cannot ask the customer to wait 45 for its replacement.
+    // A 20-second code cannot ask the customer to wait 45 for its replacement
     expect(resendRow()).toHaveTextContent("00:20");
     expect(codeValidity()).toHaveTextContent("00:20");
     expect(screen.queryByText("00:45")).not.toBeInTheDocument();
@@ -1232,9 +1167,7 @@ describe("LoginView against the tenant API", () => {
     expect(screen.queryByText(/الكود صالح لمدة/)).not.toBeInTheDocument();
   });
 
-  /* ------------------------------------------------------------------------ */
-  /* Every documented failure, one case per code                              */
-  /* ------------------------------------------------------------------------ */
+  // Every documented failure, one case per code
 
   it("keeps the challenge alive for a wrong code and lets the customer retry", async () => {
     api.requestOtp.mockResolvedValue(challenge({ devOtpCode: null }));
@@ -1253,7 +1186,7 @@ describe("LoginView against the tenant API", () => {
 
     await expectAlert("الكود غير صحيح، جرب تاني");
     expect(codeValues()).toEqual(["", "", "", "", "", ""]);
-    // Five guesses are allowed against the same challenge, so the boxes stay open.
+    // Five guesses are allowed against the same challenge, so the boxes stay open
     for (const input of otpInputs()) expect(input).toBeEnabled();
     expect(
       screen.queryByRole("link", { name: /تواصل مع خدمة العملاء/ }),
@@ -1272,10 +1205,7 @@ describe("LoginView against the tenant API", () => {
     });
   });
 
-  /**
-   * The codes that mean "this challenge is finished" — the screen has to put the
-   * boxes away and offer a brand new code, not invite another guess.
-   */
+  // The codes that mean "this challenge is finished"
   async function expectNewCodeForced(error: ApiError, message: string) {
     api.requestOtp.mockResolvedValue(challenge({ devOtpCode: null }));
     api.verifyOtp.mockRejectedValue(error);
@@ -1366,10 +1296,7 @@ describe("LoginView against the tenant API", () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
-  /**
-   * A stopped account is not a retry problem, so the screen names support and
-   * declines to hand back another attempt.
-   */
+  // A stopped account is not a retry problem
   async function expectSupportInsteadOfRetry(error: ApiError, message: string) {
     api.requestOtp.mockResolvedValue(challenge({ devOtpCode: null }));
     api.verifyOtp.mockRejectedValue(error);
@@ -1430,9 +1357,7 @@ describe("LoginView against the tenant API", () => {
 
     await expectAlert("رقم الموبايل غير صحيح");
     for (const input of otpInputs()) expect(input).toBeDisabled();
-    // The message belongs under the number it is about, not under the boxes —
-    // and the input itself carries it, so a screen reader hears it with the
-    // field rather than as a floating sentence.
+    // The message belongs under the number it is about, not under the boxes
     expect(screen.getByLabelText("رقم الموبايل")).toHaveAccessibleDescription(
       "رقم الموبايل غير صحيح",
     );
@@ -1458,19 +1383,13 @@ describe("LoginView against the tenant API", () => {
 
     await expectAlert("اكتب اسمك بالكامل");
     expect(screen.getByLabelText("الاسم بالكامل")).toHaveValue("Ahmed");
-    // It is the name field that was refused, and the field says so to a screen
-    // reader as well as in the line of text under it.
+    // It is the name field that was refused
     expect(screen.getByLabelText("الاسم بالكامل")).toHaveAccessibleDescription(
       "اكتب اسمك بالكامل",
     );
   });
 
-  /**
-   * `Channel` and `Purpose` are both documented inputs of the OTP request, and
-   * both belong to the same pair of choices on the form. A message about either
-   * one landing on the phone box would send the customer editing the number they
-   * just proved they hold.
-   */
+  // Channel and Purpose are both documented inputs of the OTP request
   async function expectChannelFieldError(key: "Channel" | "Purpose") {
     api.requestOtp.mockRejectedValue(
       apiError({
@@ -1528,13 +1447,7 @@ describe("LoginView against the tenant API", () => {
     expect(screen.getByRole("radio", { name: /واتساب/ })).toBeChecked();
   });
 
-  /**
-   * The guide's rule for a blocked or deactivated account is a support message,
-   * not another attempt — and an attempt the screen cannot make has to be a
-   * button it cannot press. The guard runs before `clearError()` for the same
-   * reason: a "retry" that silently wipes the only useful sentence on the page
-   * is worse than the retry itself.
-   */
+  // The guide's rule for a blocked or deactivated account is a support message
   it("will not ask for a second code for an account it already refused", async () => {
     api.requestOtp.mockResolvedValue(challenge({ devOtpCode: null }));
     api.verifyOtp.mockRejectedValue(
@@ -1554,7 +1467,7 @@ describe("LoginView against the tenant API", () => {
 
     expect(api.requestOtp).toHaveBeenCalledTimes(1);
     expect(api.verifyOtp).toHaveBeenCalledTimes(1);
-    // The refusal is still on the screen: pressing the dead button did not hide it.
+    // The refusal is still on the screen: pressing the dead button did not hide it
     await expectAlert("الحساب ده موقوف، كلم خدمة العملاء");
   });
 
@@ -1593,11 +1506,7 @@ describe("LoginView against the tenant API", () => {
   });
 
   it("never puts a server's internals on the screen", async () => {
-    // What the deployed tenant answers right now: a plain-text .NET activation
-    // failure with a stack in it. The catalog is the only wording this screen
-    // knows, so nothing that came off the wire may reach the document — not
-    // even through `error.message`, which is what a careless `catch` would
-    // print first.
+    // What the deployed tenant answers right now
     api.requestOtp.mockRejectedValue(
       apiError({
         kind: "server",
@@ -1627,7 +1536,7 @@ describe("LoginView against the tenant API", () => {
     await requestApiCode(user);
 
     await expectAlert("مفيش اتصال بالإنترنت، جرب تاني");
-    // Nothing came back that a code could answer, so the challenge is put away.
+    // Nothing came back that a code could answer, so the challenge is put away
     for (const input of otpInputs()) expect(input).toBeDisabled();
   });
 
@@ -1646,9 +1555,7 @@ describe("LoginView against the tenant API", () => {
     for (const input of otpInputs()) expect(input).toBeEnabled();
   });
 
-  /* ------------------------------------------------------------------------ */
-  /* Only the newest challenge may sign anybody in                            */
-  /* ------------------------------------------------------------------------ */
+  // Only the newest challenge may sign anybody in
 
   it("refuses to sign the customer in on a challenge a resend replaced", async () => {
     vi.useFakeTimers();
@@ -1676,7 +1583,7 @@ describe("LoginView against the tenant API", () => {
       fullName: "",
     });
 
-    // The cooldown ends, so the customer asks for another code — and gets B.
+    // The cooldown ends, so the customer asks for another code, and gets B
     await tickSeconds(45);
     await act(async () => {
       fireEvent.click(resendButton());
@@ -1684,7 +1591,7 @@ describe("LoginView against the tenant API", () => {
     await tick(1);
     expect(api.requestOtp).toHaveBeenCalledTimes(2);
 
-    // The answer for A finally arrives, for a challenge that no longer exists.
+    // The answer for A finally arrives, for a challenge that no longer exists
     await act(async () => {
       stale.resolve(sessionPayload);
     });
@@ -1836,13 +1743,7 @@ describe("LoginView registering a first-time customer", () => {
   });
 });
 
-/**
- * The deployed site builds with `NODE_ENV=production` and, until the tenant
- * backend is reachable, with no base URL — so the offline demo path is what a
- * real customer sees in production. A single dev-code gate used to hide the
- * local code there too, which left the app asking for a code nobody could see or
- * copy. These cases pin both halves of that bug.
- */
+// The deployed site builds with NODE_ENV=production and
 describe("LoginView in a production bundle (no backend configured)", () => {
   beforeEach(() => {
     vi.stubEnv("NODE_ENV", "production");
@@ -1885,7 +1786,7 @@ describe("LoginView in a production bundle (no backend configured)", () => {
     await waitFor(() =>
       expect(router.replace).toHaveBeenCalledWith("/profile"),
     );
-    // A new account has no picture: the customer adds one from the edit screen.
+    // A new account has no picture: the customer adds one from the edit screen
     await waitFor(() =>
       expect(
         JSON.parse(localStorage.getItem(storageKeys.profile)!),
@@ -1972,13 +1873,7 @@ describe("LoginView in a production bundle against the tenant API", () => {
   });
 });
 
-/**
- * The demo code used to be the constant "123456", which is not a verification
- * code but a master key: it works for every phone number, forever, and anyone
- * who read the source once knows it. These cases hold the replacement to the
- * three things that make a code worth calling one — it is fresh, it is short
- * lived, and guessing it runs out of road.
- */
+// The demo code used to be the constant "123456"
 describe("LoginView mints a fresh demo code", () => {
   it("shows the newest code and refuses the previous one", async () => {
     vi.useFakeTimers();
@@ -1989,8 +1884,7 @@ describe("LoginView mints a fresh demo code", () => {
       within(screen.getByRole("dialog")).getByText("123456"),
     ).toBeInTheDocument();
 
-    // A demo code's cooldown is the code's own lifetime, so the second request
-    // has to wait for it — and gets a different number when it comes.
+    // A demo code's cooldown is the code's own lifetime
     fakeOtp.code = "904117";
     await tickSeconds(45);
     await sendWithClock();
@@ -2057,7 +1951,7 @@ describe("LoginView mints a fresh demo code", () => {
     // A demo code lives exactly as long as the resend window: 45 seconds.
     await tickSeconds(46);
 
-    // The popup closes rather than keep handing out a code that no longer works.
+    // The popup closes rather than keep handing out a code that no longer works
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.queryByText(/استخدم كود التجربة/)).not.toBeInTheDocument();
     expect(
@@ -2067,7 +1961,7 @@ describe("LoginView mints a fresh demo code", () => {
     for (const input of otpInputs()) expect(input).toBeDisabled();
     expect(verifyButton()).toBeDisabled();
 
-    // The right code typed now buys nothing: there is no challenge to answer.
+    // The right code typed now buys nothing: there is no challenge to answer
     fillCode("123456");
     await tick(1);
     expect(localStorage.getItem(storageKeys.auth)).not.toBe("true");

@@ -141,9 +141,9 @@ export function LoyaltyView() {
   const [historyMore, setHistoryMore] = useState(false);
   const [moreBusy, setMoreBusy] = useState(false);
   const [redeemingId, setRedeemingId] = useState<string | null>(null);
-  // One key per redeem intent: a retry of the same tap re-sends it, a new reward gets a new one.
+  // One key per redeem intent: a retry of the same tap re-sends it
   const redeemKey = useRef<{ rewardId: string; key: string } | null>(null);
-  // A response that arrives after the filter changed must not overwrite the newer list.
+  // A response that arrives after the filter changed must not overwrite the newer list
   const historyRun = useRef(0);
 
   const loadDashboard = useCallback(async () => {

@@ -46,7 +46,7 @@ vi.mock("next/image", () => ({
   default: ({ src, alt }: { src: string; alt: string }) => <img src={src} alt={alt} />,
 }));
 
-/** jsdom always reports a single entry; override it to model an in-app history. */
+// jsdom always reports a single entry; override it to model an in-app history
 function setHistoryLength(value: number) {
   Object.defineProperty(window.history, "length", { configurable: true, value });
 }
@@ -364,7 +364,7 @@ describe("CustomerAvatar", () => {
     );
 
     expect(screen.getByRole("img", { name: "أحمد" })).toBeInTheDocument();
-    // The control a customer uses to add their own picture shares the disc's box.
+    // The control a customer uses to add their own picture shares the disc's box
     expect(screen.getByRole("img").parentElement).toContainElement(
       screen.getByRole("button", { name: "أضف صورة شخصية" }),
     );

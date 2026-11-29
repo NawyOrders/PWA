@@ -55,7 +55,7 @@ export function AddressNewView() {
 
   const selected = addresses.find((item) => item.id === selectedAddressId) ?? null;
   const pinLabel = useReversePlaceName(pin ?? { lat: center[0], lng: center[1] }, lang, pin ? areaName(pin, lang) : "", Boolean(pin));
-  /** Saved addresses carry their own area and street, so never overwrite them with a geocoder guess. */
+  // Saved addresses carry their own area and street
   const locationLabel = selected ? [selected.area, selected.detail].filter(Boolean).map((part) => t(part)).join("، ") : pinLabel;
 
   useEffect(() => {

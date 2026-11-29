@@ -1,19 +1,4 @@
-/**
- * Turning tenant branding into the app's theme.
- *
- * The API owns the palette, the names and the contact channels; the CSS custom
- * properties in `globals.css` own the defaults. Applying branding therefore
- * means writing inline overrides on `<html>` (which beat the `:root` theme
- * block) and being able to remove every one of them again, so a tenant with no
- * branding — or an API that is down — keeps the built-in Nawy palette.
- *
- * The tenant palette is applied by default. A deploy can opt out with
- * `NEXT_PUBLIC_APPLY_TENANT_COLORS=false`; branding data (names, contact
- * channels) is fetched, cached and exposed either way.
- *
- * Colours are validated before they touch the DOM: a server string that is not
- * a `#rgb`/`#rrggbb` literal is dropped rather than injected into a style.
- */
+// Turning tenant branding into the app's theme
 
 import type {
   RestaurantBranch,
@@ -34,10 +19,7 @@ const DAYS = new Set([
   "Saturday",
 ]);
 
-/**
- * Read on every call rather than once at import so a test can flip it, and so
- * an unset variable stays falsy instead of throwing during the build.
- */
+// Read on every call rather than once at import so a test can flip it
 export function tenantColorsEnabled(): boolean {
   return process.env.NEXT_PUBLIC_APPLY_TENANT_COLORS !== "false";
 }
@@ -107,13 +89,13 @@ function toHex(rgb: [number, number, number]): string {
   return `#${rgb.map((part) => Math.max(0, Math.min(255, Math.round(part))).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
 }
 
-/** Blend towards white; used for the soft brand tint behind chips and badges. */
+// Blend towards white; used for the soft brand tint behind chips and badges
 export function lighten(hex: string, amount: number): string {
   const [r, g, b] = toRgb(hex);
   return toHex([r + (255 - r) * amount, g + (255 - g) * amount, b + (255 - b) * amount]);
 }
 
-/** Blend towards black; used for the pressed/hover state of brand surfaces. */
+// Blend towards black; used for the pressed/hover state of brand surfaces
 export function darken(hex: string, amount: number): string {
   const [r, g, b] = toRgb(hex);
   return toHex([r * (1 - amount), g * (1 - amount), b * (1 - amount)]);
@@ -153,12 +135,7 @@ export function brandingVars(branding: RestaurantBranding): Record<string, strin
   return vars;
 }
 
-/**
- * The App Router owns `<meta name="theme-color">` and rewrites it from the
- * layout's `viewport` whenever a route renders, which would drop the tenant
- * colour right after it was applied. Watching the head keeps the brand in the
- * browser chrome without wiring the provider to the router.
- */
+// The App Router owns <meta name="theme-color"> and rewrites it from the layout's
 const THEME_META = 'meta[name="theme-color"]';
 
 let themeGuard: { color: string; observer: MutationObserver } | null = null;
@@ -184,11 +161,7 @@ function setThemeColor(color: string | null): void {
   themeGuard = { color, observer };
 }
 
-/**
- * Writes the palette onto `<html>`; passing `null` clears every branding
- * override so the theme block in `globals.css` shows through again. With the
- * opt-in off nothing is ever written, so the built-in colours simply stand.
- */
+// Writes the palette onto <html>; passing null clears every branding override so the
 export function applyBranding(branding: RestaurantBranding | null): void {
   if (typeof document === "undefined") return;
   if (!tenantColorsEnabled()) return;
@@ -283,11 +256,7 @@ function sanitizeBranch(value: unknown): RestaurantBranch | null {
   };
 }
 
-/**
- * Rebuilds a branding payload from untrusted input (an API response or cached
- * storage). Colours are validated, asset and social URLs must be HTTPS, and
- * every branch keeps only the fields the storefront renders.
- */
+// Rebuilds a branding payload from untrusted input (an API response or cached storage)
 export function sanitizeBranding(value: unknown): RestaurantBranding | null {
   if (!isRecord(value)) return null;
   const clean: RestaurantBranding = {};
@@ -346,7 +315,7 @@ export function decodeBrandingCache(value: unknown): BrandingCache | null {
   };
 }
 
-/** A branch rendered by the storefront, in the language the app is showing. */
+// A branch rendered by the storefront, in the language the app is showing
 export type StoreBranch = {
   id: string;
   name: string;
@@ -373,10 +342,7 @@ function localizedName(
   return (preferred ?? fallback ?? "").trim();
 }
 
-/**
- * The tenant's branches ready for the pickup screen. Empty when the branding
- * payload has none, which is the caller's signal to keep the demo branches.
- */
+// The tenant's branches ready for the pickup screen
 export function brandingBranches(branding: RestaurantBranding | null, lang: "ar" | "en"): StoreBranch[] {
   const list = branding?.branches ?? [];
   return list.flatMap((branch) => {
@@ -413,7 +379,7 @@ export function brandingBranches(branding: RestaurantBranding | null, lang: "ar"
   });
 }
 
-/** The first open range, used for a compact “10:00 – 23:00” line. */
+// The first open range, used for a compact “10:00, 23:00” line
 export function branchHoursLabel(branch: StoreBranch): string | null {
   const range = branch.workingHours.find(
     (hours) => !hours.isClosed && hours.openTime && hours.closeTime,
@@ -452,12 +418,7 @@ function minutesOf(time: string | null): number | null {
 
 const DAY_ORDER = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-/**
- * Whether the branch takes orders right now, from the working hours the
- * dashboard publishes. A range marked closesNextDay stays open past midnight
- * until its close time, so yesterday's range counts too. Branches without
- * published hours fall back to their status flag.
- */
+// Whether the branch takes orders right now
 export function branchIsOpenNow(branch: StoreBranch, now: Date = new Date()): boolean {
   if (!branch.open) return false;
   if (branch.workingHours.length === 0) return true;
@@ -504,11 +465,7 @@ export function iconMimeType(url: string): string {
   return "image/jpeg";
 }
 
-/**
- * Points the document's icon links at the tenant's uploaded icons. The default
- * icons stay in the document; this only overrides their `href` while a tenant
- * asset is present, and restores the originals when branding is cleared.
- */
+// Points the document's icon links at the tenant's uploaded icons
 const ICON_SELECTOR = 'link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]';
 
 export function applyBrandingAssets(branding: RestaurantBranding | null): void {

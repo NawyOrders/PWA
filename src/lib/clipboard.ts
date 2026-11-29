@@ -1,11 +1,4 @@
-/**
- * Clipboard write with a fallback.
- *
- * `navigator.clipboard` needs a secure context and a user gesture, and it is
- * simply missing in some in-app web views, so the classic hidden-textarea
- * `execCommand` path stays as the escape hatch. Returns whether the copy
- * actually happened — callers must not claim success otherwise.
- */
+// Clipboard write with a fallback
 export async function copyText(value: string): Promise<boolean> {
   if (!value) return false;
 
@@ -15,7 +8,7 @@ export async function copyText(value: string): Promise<boolean> {
       await clipboard.writeText(value);
       return true;
     } catch {
-      // Permission denied or the write failed: fall through to the manual path.
+      // Permission denied or the write failed: fall through to the manual path
     }
   }
 

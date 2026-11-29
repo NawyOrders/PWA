@@ -27,10 +27,7 @@ const buttonSizes: Record<ButtonSize, string> = {
   lg: "h-14 px-7 text-base",
 };
 
-/**
- * Shared call-to-action styling. Exported so links can look like buttons
- * without nesting an anchor inside a button.
- */
+// Shared call-to-action styling
 export function buttonStyles({
   variant = "brand",
   size = "md",
@@ -294,11 +291,7 @@ function BackIcon() {
   return <ChevronRight className="size-5 ltr:rotate-180" strokeWidth={2.2} />;
 }
 
-/**
- * Mobile back control. It uses real history when the tab has somewhere to
- * return to, and falls back to the screen's parent otherwise so a deep link
- * never leaves the customer on a page with no way out.
- */
+// Mobile back control
 export function BackButton({ href = "/", label = "رجوع", tone = "surface", className = "" }: BackControlProps) {
   const router = useRouter();
   const { t } = useApp();
@@ -317,10 +310,7 @@ export function BackButton({ href = "/", label = "رجوع", tone = "surface", c
   );
 }
 
-/**
- * Deterministic back link for screens where history would bounce straight
- * back (for example the login screen reached from a protected route).
- */
+// Deterministic back link for screens where history would bounce straight back
 export function BackLink({ href = "/", label = "رجوع", tone = "surface", className = "" }: BackControlProps) {
   const { t } = useApp();
   return (
@@ -529,14 +519,7 @@ export function EmptyState({
   );
 }
 
-/**
- * The account picture.
- *
- * A new customer has no photo, and the app must not hand them one: an empty
- * `src` would throw inside next/image, so the no-photo case renders a neutral
- * disc instead. `children` sits inside the same positioning box so a screen can
- * float a camera control over the disc without repeating the layout.
- */
+// The account picture
 export function CustomerAvatar({
   name,
   src,
@@ -546,7 +529,7 @@ export function CustomerAvatar({
 }: {
   /** Accessible name for the photo, already localised by the caller. */
   name: string;
-  /** Data URL or public path; empty means the customer has not added a photo. */
+  // Data URL or public path; empty means the customer has not added a photo
   src: string;
   /** Tailwind size, radius and ring classes shared by both branches. */
   className?: string;

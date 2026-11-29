@@ -2,12 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_AUTH_REDIRECT } from "@/lib/routes";
 import { loginViewParams } from "@/app/login/page";
 
-/*
- * The login screen is the only place `?next` is read, so the sanitising has to
- * be proven at that door rather than assumed from the helper it calls. These
- * are the values a real link — or a hand-written address bar — can hand the
- * page.
- */
+// The login screen is the only place ?next is read
 describe("login page query string", () => {
   it("keeps an in-app destination", () => {
     expect(loginViewParams({ next: "/checkout/payment?method=cash" })).toEqual({
@@ -24,8 +19,7 @@ describe("login page query string", () => {
   );
 
   it("refuses a protocol-relative host dressed up as a path", () => {
-    // Browsers drop the tab, leaving `//evil.example` — the same origin check
-    // the redirect itself would apply.
+    // Browsers drop the tab, leaving //evil.example
     expect(loginViewParams({ next: "/\t/evil.example" }).next).toBe(DEFAULT_AUTH_REDIRECT);
   });
 

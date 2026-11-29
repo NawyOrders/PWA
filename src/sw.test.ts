@@ -8,8 +8,7 @@ type Handler = (event: Record<string, unknown>) => void;
 
 const ORIGIN = "https://app.test";
 
-// The cache name lives in the worker itself; reading it here keeps the suite
-// honest when the version is bumped to invalidate stale caches.
+// The cache name lives in the worker itself
 const SW_SOURCE = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
 const VERSION = /const VERSION = "([^"]+)"/.exec(SW_SOURCE)?.[1];
 if (!VERSION) throw new Error("public/sw.js must declare its cache VERSION");

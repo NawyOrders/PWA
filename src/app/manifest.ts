@@ -20,18 +20,12 @@ function iconType(url: string): string {
   return "image/jpeg";
 }
 
-/**
- * The manifest is per tenant: the browser resolves this URL on the storefront
- * host, so the same route answers with that restaurant's name, colours and
- * icon. Without a tenant (or when branding is unavailable) the Nawy Orders
- * defaults stand.
- */
+// The manifest is per tenant: the browser resolves this URL on the storefront host
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const requestHeaders = await headers();
   const host = requestHeaders.get("host");
   const slug = requestHeaders.get("x-tenant-slug") ?? tenantSlugFromHost(host);
-  // Only a tenant host is branded. The container health check asks for this
-  // file on localhost, and that request should never depend on the tenant API.
+  // Only a tenant host is branded
   const apiBaseUrl = slug ? tenantApiBaseUrl(slug) : "";
   const result = apiBaseUrl ? await fetchTenantBranding(apiBaseUrl) : null;
   const branding = result?.status === "ok" ? result.branding : null;

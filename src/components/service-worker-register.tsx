@@ -6,10 +6,7 @@ export function ServiceWorkerRegister() {
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
 
-    // A worker left behind by an earlier production preview keeps controlling
-    // this origin in development and can answer `/_next/static` from its cache
-    // with an old bundle. Drop it (and its caches) so the dev server is the
-    // only source of code; the browser stops using it on the next reload.
+    // A worker left behind by an earlier production preview keeps controlling // this
     if (process.env.NODE_ENV !== "production") {
       void navigator.serviceWorker
         .getRegistrations()

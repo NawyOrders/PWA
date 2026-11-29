@@ -11,8 +11,7 @@ export function LoadingIndicator({
   className?: string;
   label?: string;
 }) {
-  // Optional: the root loading fallback is prerendered inside /_global-error,
-  // which renders without AppProvider; there the Nawy Orders mark stands.
+  // Optional: the root loading fallback is prerendered inside /_global-error
   const app = useOptionalApp();
   const logo = brandingLogoUrl(app?.branding ?? null);
   return (

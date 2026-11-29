@@ -116,9 +116,7 @@ export function HomeView() {
       : filterMenu(filter);
   const activeOrder = orders.find((order) => order.status === "preparing");
   const mostSold = useMostSold(branchId);
-  // The most-sold endpoint returns no sizes, so a sized item arrives with its
-  // base price of 0. The branch registry has the full item, sizes included, so
-  // it wins whenever it knows the item; the raw mapping is only a fallback.
+  // The most-sold endpoint returns no sizes
   const bestSellers = apiConfigured()
     ? mostSold.data.map((item) => productById(item.id) ?? menuProduct(item, lang))
     : products
@@ -162,8 +160,7 @@ export function HomeView() {
           action={{ label: `عرض كل الأصناف (${homeCategories.length})`, href: "/categories" }}
         />
 
-        {/* Phones scroll the rail edge to edge; from the tablet breakpoint up
-            the same seven categories become a card grid that fills the shell. */}
+        {/* Phones scroll the rail edge to edge */}
         <div className="motion-stagger hide-scrollbar -mx-4 mt-3 flex gap-2.5 overflow-x-auto px-4 pb-1 sm:hidden">
           {homeCategories.map((category) => {
             const active = category.id === selectedCategory;

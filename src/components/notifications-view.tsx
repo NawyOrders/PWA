@@ -5,11 +5,7 @@ import { Bell, ChevronLeft } from "lucide-react";
 import { useApp } from "@/components/providers";
 import { MobilePageHeader } from "@/components/ui";
 
-/*
- * The tenant API has no notifications feed yet, so this screen has nothing real
- * to list. It shows an honest empty state instead of sample notifications. When
- * the backend ships a feed, list it here.
- */
+// The tenant API has no notifications feed yet, so this screen has nothing real to list
 export function NotificationsView() {
   const { t } = useApp();
 

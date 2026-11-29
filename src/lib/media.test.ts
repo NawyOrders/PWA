@@ -49,7 +49,7 @@ describe("image upload validation", () => {
   it("applies the stricter receipt allowlist", () => {
     expect(validateImageFile(file("image/png"), RECEIPT_IMAGE_TYPES)).toEqual({ ok: true });
     expect(validateImageFile(file("image/jpeg"), RECEIPT_IMAGE_TYPES)).toEqual({ ok: true });
-    // iPhone camera rolls hand receipts over as HEIC; the receipt flow accepts them.
+    // iPhone camera rolls hand receipts over as HEIC; the receipt flow accepts them
     expect(validateImageFile(file("image/heic"), RECEIPT_IMAGE_TYPES)).toEqual({ ok: true });
     expect(validateImageFile(file("image/heif"), RECEIPT_IMAGE_TYPES)).toEqual({ ok: true });
     expect(validateImageFile(file("image/webp"), RECEIPT_IMAGE_TYPES)).toEqual({
@@ -81,8 +81,7 @@ describe("tenant media base", () => {
 
 describe("bypassImageOptimizer", () => {
   it("sends a tenant-hosted photo straight to the browser", () => {
-    // The tenant storage host is only known at runtime, so next/image cannot
-    // have it in remotePatterns and would answer 400 for it.
+    // The tenant storage host is only known at runtime
     expect(bypassImageOptimizer("https://cxvrtmdsxfwhhmwnazos.supabase.co/storage/v1/object/public/nawy-orders/t/menu/items/a.jpg")).toBe(true);
     expect(bypassImageOptimizer("https://cdn.example.com/photo.jpg")).toBe(true);
   });

@@ -11,8 +11,7 @@ describe("translation layer", () => {
     expect(translate("en", "السلة")).toBe("Cart");
   });
 
-  // The delivery-location sheet is built on Arabic-only copy from the designs,
-  // so these labels used to fall through and stay Arabic in English mode.
+  // The delivery-location sheet is built on Arabic-only copy from the designs
   it("translates the top bar and delivery-location labels", () => {
     expect(translate("en", "اختر مكان التوصيل")).toBe("Choose your delivery spot");
     expect(translate("en", "العنواين المحفوظة")).toBe("Saved addresses");

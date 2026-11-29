@@ -92,7 +92,7 @@ describe("HomeView app install section", () => {
   it("renders on phones and tablets instead of staying desktop only", () => {
     renderApp(<HomeView />);
 
-    // The section used to be `hidden lg:block`, so nothing below desktop saw it.
+    // The section used to be hidden lg:block, so nothing below desktop saw it
     expect(installSection().className).not.toContain("hidden");
     expect(
       screen.getByRole("button", { name: /متجر آبل/ }),
@@ -125,7 +125,7 @@ function categoriesSection(): HTMLElement {
   return section;
 }
 
-/** The scrolling rail, the only category list shown below the tablet breakpoint. */
+// The scrolling rail, the only category list shown below the tablet breakpoint
 function categoryRail(): HTMLElement {
   const rail = categoriesSection().querySelector<HTMLElement>(
     "div[class*='sm:hidden']",
@@ -134,7 +134,7 @@ function categoryRail(): HTMLElement {
   return rail;
 }
 
-/** The card grid that replaces the rail from `sm` (tablet) upwards. */
+// The card grid that replaces the rail from sm (tablet) upwards
 function categoryGrid(): HTMLElement {
   const grid = categoriesSection().querySelector<HTMLElement>(
     "div[class*='sm:grid']",
@@ -167,8 +167,7 @@ describe("HomeView categories section", () => {
       "src",
       expect.stringContaining("photo-tenant-category.jpg"),
     );
-    // The picked category's items fill the food menu; "الأكثر طلباً" now lists
-    // the tenant's most sold items instead (useMostSold).
+    // The picked category's items fill the food menu
     const section = screen
       .getByRole("heading", { name: "قائمة الطعام" })
       .closest("section");
@@ -202,7 +201,7 @@ describe("HomeView categories section", () => {
     renderApp(<HomeView />);
 
     const grid = categoryGrid();
-    // Used to be `hidden ... lg:grid`, so tablets only ever saw the phone rail.
+    // Used to be hidden
     expect(grid.className).toContain("sm:grid");
     expect(grid.className).toContain("grid-cols-4");
     expect(grid.className).toContain("lg:grid-cols-7");

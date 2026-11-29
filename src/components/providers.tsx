@@ -107,11 +107,7 @@ export type Profile = {
   phone: string;
   email: string;
   avatar: string;
-  /**
-   * The `customerId` whose session last seeded this identity. It is what lets a
-   * signed-in customer edit their own details without the next load overwriting
-   * them, and what makes a different customer replace them.
-   */
+  // The customerId whose session last seeded this identity
   customerId?: string;
 };
 
@@ -128,15 +124,10 @@ type AppContextValue = {
   lines: CartLine[];
   count: number;
   subtotal: number;
-  /**
-   * The product behind a cart line: a live menu item when the tenant API is
-   * configured, otherwise the demo catalogue. Cart screens read names, prices
-   * and images through this so a live item never renders as its raw id.
-   */
+  // The product behind a cart line: a live menu item when the tenant API is configured
   productById: (productId: string) => Product | undefined;
   addItem: (productId: string, options: AddOptions, product?: Product) => void;
-  /** `product` lets a screen hand over the item it is showing, so an add
-   *  never depends on the registry having finished loading. */
+  // product lets a screen hand over the item it is showing
   quickAdd: (productId: string, product?: Product) => void;
   changeQty: (key: string, delta: number) => void;
   removeLine: (key: string) => void;
@@ -144,86 +135,44 @@ type AppContextValue = {
   coupon: string | null;
   /** Discount (EGP) the server quoted for the applied coupon; 0 when none. */
   couponDiscount: number;
-  /** Validates the code on the server; `message` says why when it is refused. */
+  // Validates the code on the server; message says why when it is refused
   applyCoupon: (code: string) => Promise<{ ok: true } | { ok: false; message: string }>;
   /** Loyalty opt-in gate from branding; false hides every loyalty surface. */
   loyaltyEnabled: boolean;
-  /** The claimed voucher (redemption id, not reward id) sent with the order. */
+  // The claimed voucher (redemption id, not reward id) sent with the order
   rewardRedemptionId: string | null;
   setRewardRedemptionId: (id: string | null) => void;
   orderNote: string;
   setOrderNote: (note: string) => void;
   profile: Profile;
   updateProfile: (patch: Partial<Profile>) => void;
-  /**
-   * Persists the profile against the tenant API when a live session exists.
-   *
-   * The API reports `nextStep: "CompleteProfile"` until this succeeds, and its
-   * order endpoints refuse an incomplete account. The demo path falls back to
-   * `updateProfile` because there is no server row to write.
-   */
+  // Persists the profile against the tenant API when a live session exists
   completeProfile: (input: { name: string; email?: string }) => Promise<void>;
   favorites: string[];
   isFavorite: (id: string) => boolean;
   toggleFavorite: (id: string) => void;
-  /** The signed-in customer's own balance; `0` for a new account or a signed-out device. */
+  // The signed-in customer's own balance; 0 for a new account or a signed-out device
   points: number;
   loggedIn: boolean;
   ready: boolean;
-  /**
-   * Who is signed in, from the tenant API. `null` on the demo path, where
-   * there is no issued identity behind the flag — the account screens keep
-   * their stored profile in that case.
-   */
+  // Who is signed in, from the tenant API
   customer: CustomerSession | null;
-  /**
-   * Whether the access grant is live. Screens do not need it — the fetch
-   * wrapper below refreshes on its own — but it is what `useCustomerSession`
-   * reports as `status`, and what keeps a guard from guessing.
-   *
-   * `recovering` is where a bad moment leaves you: the session is still the
-   * customer's, the cookie is still spendable, and a retry is already
-   * scheduled — there is just no token in memory at this second. Reporting it
-   * as `signed-out` would send somebody to the login form because the tenant
-   * had a rough minute, which is the failure the backoff exists to avoid.
-   */
+  // Whether the access grant is live
   sessionStatus: "signed-out" | "active" | "refreshing" | "recovering";
   loginPromptOpen: boolean;
   loginPromptNext: string | null;
   openLoginPrompt: (next?: string) => void;
   closeLoginPrompt: () => void;
-  /**
-   * Called with the payload `/otp/verify` answered, or with nothing at all to
-   * take the offline demo path.
-   *
-   * Only the identity and the access token cross this boundary. The refresh
-   * token was taken out of that response by `/api/auth/otp/verify` and lives in
-   * an httpOnly cookie, so no component, hook or storage entry can hold it.
-   */
+  // Called with the payload /otp/verify answered
   login: (payload?: CustomerSessionPayload | null) => void;
   logout: () => void;
-  /**
-   * Swaps in the saved account for a phone: its own favorites, orders and
-   * points, or an empty account when that phone has never saved one.
-   *
-   * The offline login screen calls it once its own OTP challenge succeeded —
-   * the same proof `login(payload)` carries for the simulator — because the
-   * demo path has no payload to read the number from. It does nothing against
-   * the live tenant API, where this data belongs to the backend, not to a slot
-   * in this browser.
-   */
+  // Swaps in the saved account for a phone: its own favorites, orders and points
   adoptLocalAccount: (phone: string) => void;
-  /**
-   * `fetch` for tenant endpoints: attaches the bearer token, refreshes once on
-   * a 401, retries once, and never loops.
-   */
+  // fetch for tenant endpoints: attaches the bearer token, refreshes once on a 401
   authFetch: AuthFetch;
-  /** Tenant identity and palette, or `null` while running on built-in defaults. */
+  // Tenant identity and palette, or null while running on built-in defaults
   branding: RestaurantBranding | null;
-  /**
-   * Branches the pickup flow can choose between: the tenant's active branches
-   * when `/api/v1/Branding` returned any, otherwise the local demo branches.
-   */
+  // Branches the pickup flow can choose between
   branches: StoreBranch[];
   addresses: SavedAddress[];
   addAddress: (address: SavedAddress) => void;
@@ -239,12 +188,7 @@ type AppContextValue = {
   placeOrder: (paymentMethod: PaymentMethodId, proof?: File | null) => Promise<Order | null>;
   fulfilment: "delivery" | "pickup";
   setFulfilment: (mode: "delivery" | "pickup") => void;
-  /**
-   * The delivery fee the cart shows. On the live store it is the tenant's own
-   * quote (the dashboard's base/per-kilometre pricing, computed for the
-   * selected address) — `null` while no quote is available. In demo mode it is
-   * the fixed demo fee.
-   */
+  // The delivery fee the cart shows
   deliveryFee: number | null;
   toast: (message: string, kind?: ToastKind) => void;
   lang: Lang;
@@ -259,46 +203,25 @@ type ToastState = { id: number; message: string; kind: ToastKind } | null;
 
 const AppContext = createContext<AppContextValue | null>(null);
 
-/**
- * How long to wait before trying again after a refresh that failed for a reason
- * that says nothing about the session — no network, a 500, a request that timed
- * out. Thirty seconds is long enough that a stall is not a burst of traffic and
- * short enough that a token about to expire is usually rescued.
- */
+// How long to wait before trying again after a refresh that failed for a reason that
 export const TRANSIENT_REFRESH_RETRY_MS = 30_000;
 
-/**
- * How many of those retries to spend before admitting the session cannot be
- * kept. Without a ceiling a customer whose network never comes back stays
- * nominally signed in on a token that has already expired.
- */
+// How many of those retries to spend before admitting the session cannot be kept
 export const MAX_TRANSIENT_REFRESH_RETRIES = 3;
 
-/**
- * The neutral identity a signed-out device shows. Exported because the demo
- * login path needs the same fallback when a phone with no remembered name and
- * no typed name signs in: a new local customer must not inherit the previous
- * customer's name or photo.
- */
+// The neutral identity a signed-out device shows
 export const seedProfile: Profile = {
   name: user.name,
   phone: user.phone,
   email: user.email,
-  /**
-   * No photo ships with an account. A stock face made a brand-new customer look
-   * like they already had a picture they never uploaded, so the disc starts
-   * empty and the screens offer "add your own" instead.
-   */
+  // No photo ships with an account
   avatar: "",
 };
 
-/* A live tenant signs in a real customer; until then the identity is blank
-   rather than the demo persona. */
+// A live tenant signs in a real customer
 const emptyProfile: Profile = { name: "", phone: "", email: "", avatar: "" };
 
-/* -------------------------------------------------------------------------- */
-/* Decoders: storage is untrusted input, so every domain validates on hydrate. */
-/* -------------------------------------------------------------------------- */
+// Decoders: storage is untrusted input, so every domain validates on hydrate
 
 const seedDeliveryDetails: DeliveryDetails = {
   building: "12",
@@ -309,8 +232,7 @@ const seedDeliveryDetails: DeliveryDetails = {
   instructions: "",
 };
 
-/* Live storefronts start blank: the recipient is the logged-in customer, not
-   the demo persona. */
+// Live storefronts start blank: the recipient is the logged-in customer
 const emptyDeliveryDetails: DeliveryDetails = {
   building: "",
   floor: "",
@@ -334,7 +256,7 @@ const PAYMENT_METHODS = new Set<PaymentMethodId>([
 ]);
 const SAFE_ID = /^[A-Za-z0-9_-]{1,40}$/;
 
-/** The demo branch list, shaped like the branding branches the screens accept. */
+// The demo branch list, shaped like the branding branches the screens accept
 const DEMO_BRANCHES: StoreBranch[] = demoBranches.map((branch, index) => ({
   id: branch.id,
   name: branch.name,
@@ -362,8 +284,7 @@ function decodeCart(stored: unknown, fallback: CartLine[]): CartLine[] {
     const line = value as Record<string, unknown>;
     const productId = limited(line.productId, 80);
     if (!line.key || typeof line.key !== "string" || !productId) return [];
-    // Live menu ids are not in the demo catalogue, so the shape is what is
-    // checked here; the product itself is resolved when the line is rendered.
+    // Live menu ids are not in the demo catalogue, so the shape is what is // checked here
     const qty =
       typeof line.qty === "number" && Number.isInteger(line.qty) && line.qty > 0
         ? Math.min(line.qty, 99)
@@ -405,7 +326,7 @@ function decodeAuth(stored: unknown): boolean {
   return stored === true;
 }
 
-/** A balance is a whole, non-negative, safe integer; anything else is the fallback. */
+// A balance is a whole, non-negative, safe integer; anything else is the fallback
 function decodePoints(stored: unknown, fallback: number): number {
   return typeof stored === "number" &&
     Number.isSafeInteger(stored) &&
@@ -414,11 +335,7 @@ function decodePoints(stored: unknown, fallback: number): number {
     : fallback;
 }
 
-/**
- * The pointer naming whose account the visible data is. It is a normalised
- * number in the same 8–15 digit window `isUsablePhone` applies, so tampered
- * storage cannot turn it into a path, a query or a key the table never wrote.
- */
+// The pointer naming whose account the visible data is
 function decodeAccountPhone(
   stored: unknown,
   fallback: string | null,
@@ -512,9 +429,7 @@ function decodeSelectedAddress(
 }
 
 function decodeSelectedBranch(stored: unknown, fallback: string): string {
-  // Tenant branch ids are UUIDs, so the demo list cannot validate this. The
-  // provider resolves the selection against the branches that actually exist
-  // after branding loads.
+  // Tenant branch ids are UUIDs, so the demo list cannot validate this
   return typeof stored === "string" && stored.trim()
     ? stored.trim().slice(0, 80)
     : fallback;
@@ -539,9 +454,7 @@ function decodeDeliveryDetails(
     if (typeof value[key] === "string")
       next[key] = (value[key] as string).slice(0, limits[key]);
   });
-  /* Older builds persisted the demo recipient (name/phone from `user`). Those
-     two fields were never the customer's own, so they are dropped on hydrate;
-     the account prefill below writes the real ones. */
+  // Older builds persisted the demo recipient (name/phone from user)
   if (next.name === user.name && next.phone === user.phone) {
     next.name = "";
     next.phone = "";
@@ -630,21 +543,10 @@ function decodeOrderNote(stored: unknown, fallback: string): string {
   return typeof stored === "string" ? stored.slice(0, 200) : fallback;
 }
 
-/**
- * A 320px JPEG data URL — what the upload control produces — is around 40 KB, so
- * anything far above that is a mistake or hostile storage. localStorage gives the
- * whole app ~5 MB, and one oversized picture makes every later write fail
- * silently (storage.ts swallows QuotaExceededError).
- */
+// A 320px JPEG data URL, what the upload control produces, is around 40 KB
 const maxStoredAvatarChars = 300_000;
 
-/**
- * Only two kinds of picture are safe to hand to next/image: a data URL the
- * customer uploaded in this browser, and a file this app ships. Anything else is
- * treated as no picture, because a remote host is not in `images.remotePatterns`
- * and would throw at render time. The seeded demo face is dropped on purpose —
- * accounts saved before the photo became opt-in still hold its path.
- */
+// Only two kinds of picture are safe to hand to next/image
 function usableAvatar(value: unknown): string {
   if (typeof value !== "string" || !value || value === user.avatar) return "";
   if (value.startsWith("data:image/"))
@@ -712,15 +614,13 @@ export function AppProvider({
   tenantApiBaseUrl = "",
 }: {
   children: ReactNode;
-  /** Branding the server fetched for this request's tenant, before first paint. */
+  // Branding the server fetched for this request's tenant, before first paint
   initialBranding?: RestaurantBranding | null;
   initialBrandingEtag?: string | null;
   /** Tenant API host resolved from the request, for direct browser calls. */
   tenantApiBaseUrl?: string;
 }) {
-  // Client components below render after this line, so the runtime value is in
-  // place before `authTransport()` or `apiConfigured()` is asked. The server
-  // keeps its own per-request resolution and never writes this module value.
+  // Client components below render after this line
   if (typeof window !== "undefined")
     setRuntimeTenantApiBaseUrl(tenantApiBaseUrl);
   const [lines, setLines, cartReady] = usePersistentState<CartLine[]>(
@@ -728,11 +628,7 @@ export function AppProvider({
     [],
     decodeCart,
   );
-  /*
-   * The cart is priced from the tenant's own menu, not from the demo
-   * catalogue: every screen that adds or shows a line goes through this map.
-   * The API is the source of truth for ids, sizes and add-ons.
-   */
+  // The cart is priced from the tenant's own menu, not from the demo catalogue
   const [liveProducts, setLiveProducts] = useState<Record<string, Product>>({});
   const products = useMemo(
     () => (Object.keys(liveProducts).length ? liveProducts : productsById),
@@ -750,15 +646,7 @@ export function AppProvider({
     false,
     decodeAuth,
   );
-  /*
-   * Only the identity is persisted. The access token lives in `grant` below —
-   * memory, for this page load — and the refresh token lives in an httpOnly
-   * cookie the browser sends to `/api/auth/*` and JavaScript cannot read.
-   *
-   * The decoder also catches the refresh token a pre-cookie build left behind,
-   * because the very next thing `usePersistentState` does is write the clean
-   * identity back, which would otherwise erase it before anyone could adopt it.
-   */
+  // Only the identity is persisted
   const storedRefreshToken = useRef<string | null>(null);
   const decodeStoredSession = useCallback(
     (stored: unknown): CustomerSession | null => {
@@ -776,7 +664,7 @@ export function AppProvider({
     );
   const [grant, setGrant] = useState<AccessGrant | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  /** When a transient refresh failure should be retried, or `null` if none is pending. */
+  // When a transient refresh failure should be retried, or null if none is pending
   const [refreshRetryAt, setRefreshRetryAt] = useState<number | null>(null);
   const [brandingCache, setBrandingCache, brandingReady] =
     usePersistentState<BrandingCache | null>(
@@ -801,8 +689,7 @@ export function AppProvider({
       DEMO_BRANCHES[0].id,
       decodeSelectedBranch,
     );
-  /* The tenant's API is the record of what this customer ordered, so a live
-     storefront starts with no history rather than the demo rows. */
+  // The tenant's API is the record of what this customer ordered
   const liveTransport = authTransport() === "live";
   const [deliveryDetails, setDeliveryDetails, deliveryDetailsReady] =
     usePersistentState<DeliveryDetails>(
@@ -821,9 +708,7 @@ export function AppProvider({
     null,
     decodeCoupon,
   );
-  /* The checkout recipient is the logged-in customer: once the session is
-     known, empty name/phone fields take the account's values. Anything the
-     customer typed is never overwritten. */
+  // The checkout recipient is the logged-in customer: once the session is known
   useEffect(() => {
     if (!customer) return;
     setDeliveryDetails((current) => {
@@ -845,23 +730,13 @@ export function AppProvider({
     authTransport() === "live" ? emptyProfile : seedProfile,
     decodeProfile,
   );
-  /*
-   * The balance the account screen shows. It starts at nothing: the seeded
-   * `user.points` was a demo constant every customer inherited, which is not a
-   * reward anybody earned.
-   */
+  // The balance the account screen shows
   const [points, setPoints, pointsReady] = usePersistentState<number>(
     storageKeys.points,
     0,
     decodePoints,
   );
-  /*
-   * Whose account the visible favorites, orders and points are. It is persisted
-   * so a reload keeps writing to the same slot, and it is deliberately not the
-   * profile's phone: editing the contact number on the account screen must not
-   * move somebody's order history onto a different identity. Only a fresh OTP
-   * challenge claims a slot.
-   */
+  // Whose account the visible favorites, orders and points are
   const [accountPhone, setAccountPhone, accountPhoneReady] = usePersistentState<
     string | null
   >(storageKeys.accountPhone, null, decodeAccountPhone);
@@ -877,30 +752,19 @@ export function AppProvider({
   const [toastState, setToastState] = useState<ToastState>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const brandingFetched = useRef(false);
-  /** The server already fetched this tenant's branding; do not overwrite it with a stale browser cache. */
+  // The server already fetched this tenant's branding
   const serverBrandingApplied = useRef(false);
-  /** Mirror of `grant` for callbacks that must read the token without re-subscribing. */
+  // Mirror of grant for callbacks that must read the token without re-subscribing
   const grantRef = useRef<AccessGrant | null>(null);
   /** The recovery refresh runs once per load, not once per render. */
   const recoveringSession = useRef(false);
-  /** Collapses a double-tapped logout into one revoke; re-armed by the next login. */
+  // Collapses a double-tapped logout into one revoke; re-armed by the next login
   const loggingOut = useRef(false);
   /** Failures spent on retries that said nothing about the session itself. */
   const refreshRetries = useRef(0);
-  /**
-   * `refreshRetryAt` as a callback can read it.
-   *
-   * The state value is the render's copy; a ref is what lets a failure handler
-   * ask "is a retry already scheduled for this streak?" without waiting for the
-   * next render to tell it.
-   */
+  // refreshRetryAt as a callback can read it
   const retryDeadline = useRef<number | null>(null);
-  /**
-   * The one-time legacy-token handover, so the reload refresh can wait for it.
-   * Refreshing before the cookie lands is a refresh with no cookie, and the
-   * honest answer to that is a 401 — which would sign out a customer whose
-   * session was still good.
-   */
+  // The one-time legacy-token handover, so the reload refresh can wait for it
   const adoptionPending = useRef<Promise<void> | null>(null);
 
   const ready =
@@ -921,8 +785,7 @@ export function AppProvider({
     accountPhoneReady &&
     langReady;
 
-  // Storage may reference a deleted address/branch; expose only values that
-  // still resolve so screens never render a dangling selection.
+  // Storage may reference a deleted address/branch
   const selectedAddressId = addresses.some(
     (address) => address.id === storedSelectedAddressId,
   )
@@ -935,12 +798,7 @@ export function AppProvider({
   );
   const selectedAddressLat = selectedAddress?.lat ?? null;
   const selectedAddressLng = selectedAddress?.lng ?? null;
-  /*
-   * The delivery fee is the restaurant's own setting: the tenant API prices
-   * it from the dashboard's base/per-kilometre card for the chosen address.
-   * A failed or missing quote surfaces as "unknown" (null), never as a fee
-   * this app invents.
-   */
+  // The delivery fee is the restaurant's own setting
   useEffect(() => {
     if (
       authTransport() !== "live" ||
@@ -969,21 +827,16 @@ export function AppProvider({
       : demoDeliveryFee;
   const branding = brandingCache?.branding ?? null;
   const loyaltyEnabled = branding?.isLoyaltyEnabled === true;
-  // A friend's share link (`?ref=CODE`) is remembered for the onboarding step.
+  // A friend's share link (?ref=CODE) is remembered for the onboarding step
   useEffect(() => {
     captureReferralFromUrl(window.location.search);
   }, []);
 
-  // Menu images are storage keys: the tenant's own public prefix (the one its
-  // logo already lives under) is what makes them loadable.
+  // Menu images are storage keys: the tenant's own public prefix
   useEffect(() => {
     setTenantMediaBase(brandingLogoUrl(branding));
   }, [branding]);
-  /*
-   * `/api/v1/Branding` owns the pickup branches. The demo list only survives
-   * when the payload has no branches, which is exactly when the app is running
-   * without a tenant (or against a backend that has not configured any).
-   */
+  // /api/v1/Branding owns the pickup branches
   const storeBranches = useMemo(() => {
     const tenantBranches = brandingBranches(branding, lang);
     return tenantBranches.length > 0 ? tenantBranches : DEMO_BRANCHES;
@@ -994,13 +847,7 @@ export function AppProvider({
     ? storedBranchId
     : storeBranches[0].id;
 
-  /*
-   * Menu items come from the tenant API whenever it is configured, scoped to the
-   * branch the customer is ordering from: an item that branch has switched off
-   * is left out of the registry, so it cannot be priced or added there. Cart
-   * lines and the screens that show them read from this registry, so an item
-   * added from the live menu keeps its name, price, image and size.
-   */
+  // Menu items come from the tenant API whenever it is configured
   useEffect(() => {
     if (!apiConfigured()) return;
     let cancelled = false;
@@ -1010,9 +857,7 @@ export function AppProvider({
         if (cancelled) return;
         const map: Record<string, Product> = {};
         for (const item of page.items) {
-          // Keep the items this branch has switched off, flagged
-          // `isAvailable: false`: a cart line for one must still show, with a
-          // message, instead of vanishing and failing at checkout.
+          // Keep the items this branch has switched off, flagged // isAvailable: false
           map[item.id] = menuProduct(item, lang);
         }
         setLiveProducts(map);
@@ -1026,13 +871,9 @@ export function AppProvider({
   }, [lang, selectedBranchId]);
 
   const loginPromptOpen = loginPromptNext !== null;
-  // Two ways in: the local demo flag, or a session issued by the tenant API.
-  // An expired access token still counts as signed in — it is refreshed, and
-  // only a failed refresh signs the customer out.
+  // Two ways in: the local demo flag, or a session issued by the tenant API
   const loggedIn = authFlag || customer !== null;
-  // A pending retry deadline is what separates "waiting for a token" from
-  // "there is no session": only `handleRefreshFailure` sets it, only a success
-  // or `expireSession` clears it, and the demo path never reaches either.
+  // A pending retry deadline is what separates "waiting for a token" from // "there is no
   const sessionStatus: AppContextValue["sessionStatus"] = refreshing
     ? "refreshing"
     : grant
@@ -1046,17 +887,9 @@ export function AppProvider({
     [lang],
   );
 
-  /* ------------------------------------------------------------------------ */
-  /* Local account ownership: one phone, one saved history.                    */
-  /* ------------------------------------------------------------------------ */
+  // Local account ownership: one phone, one saved history
 
-  /**
-   * Claims the slot for a phone that just proved itself and shows what that
-   * customer saved. No slot means a new account, so it starts empty rather than
-   * inheriting the seeded demo history or the last person's favorites.
-   *
-   * The live API owns this data, so nothing is read from a browser slot there.
-   */
+  // Claims the slot for a phone that just proved itself and shows what that customer
   const adoptLocalAccount = useCallback(
     (phone: string) => {
       if (authTransport() === "live") return;
@@ -1071,12 +904,7 @@ export function AppProvider({
     [setAccountPhone, setFavorites, setOrders, setPoints],
   );
 
-  /**
-   * The other half of the same promise: once nobody is signed in, the device
-   * shows the neutral catalogue view again and the pointer is cleared, so the
-   * next person cannot see — or write into — the account that just left. The
-   * slot itself keeps that customer's copy for their next login.
-   */
+  // The other half of the same promise: once nobody is signed in
   const releaseLocalAccount = useCallback(() => {
     // Nobody is signed in, so no slot owns the screen in any transport.
     setAccountPhone(null);
@@ -1091,19 +919,13 @@ export function AppProvider({
     document.documentElement.dir = dir;
   }, [lang, dir]);
 
-  /* Tenant palette: applied by default; set NEXT_PUBLIC_APPLY_TENANT_COLORS=false
-     to keep the colours from globals.css. */
+  // Tenant palette: applied by default; set NEXT_PUBLIC_APPLY_TENANT_COLORS=false to keep
   useEffect(() => {
     applyBranding(branding);
     applyBrandingAssets(branding);
   }, [branding]);
 
-  /*
-   * The server's branding is this request's truth. localStorage is per-origin,
-   * so it cannot cross tenants, but it can be older than the payload the server
-   * just fetched. Applying it once after hydration keeps a returning visitor
-   * from seeing a renamed restaurant until the next conditional GET.
-   */
+  // The server's branding is this request's truth
   useEffect(() => {
     if (!brandingReady || serverBrandingApplied.current) return;
     serverBrandingApplied.current = true;
@@ -1115,10 +937,7 @@ export function AppProvider({
     }
   }, [brandingReady, initialBranding, initialBrandingEtag, setBrandingCache]);
 
-  /* A session is the source of truth for who the customer is, so the account
-     screens stop showing the seeded demo identity as soon as somebody signs in
-     through the API. Details the customer edited are kept — they are replaced
-     only when a different customer signs in on this device. */
+  // A session is the source of truth for who the customer is
   useEffect(() => {
     if (!customer || !sessionReady || !profileReady) return;
     setProfile((current) =>
@@ -1134,24 +953,14 @@ export function AppProvider({
     );
   }, [customer, sessionReady, profileReady, setProfile]);
 
-  /*
-   * Every change to the visible account data lands in the signed-in customer's
-   * own slot, so a reload — or a logout and the next login — answers with what
-   * they actually saved. Signed out there is no slot to write to, which is what
-   * keeps the neutral seeded view from overwriting somebody's history.
-   */
+  // Every change to the visible account data lands in the signed-in customer's own slot
   useEffect(() => {
     if (!ready || !loggedIn || !accountPhone) return;
     if (authTransport() === "live") return;
     rememberLocalAccount(accountPhone, { points, favorites, orders });
   }, [ready, loggedIn, accountPhone, points, favorites, orders]);
 
-  /*
-   * A load that finds a session but no pointer — storage written before account
-   * data had an owner — attaches what is already on screen to the identity that
-   * is signed in instead of dropping it. An existing slot still wins: that is
-   * the customer's saved history, and the screen is only this load's view of it.
-   */
+  // A load that finds a session but no pointer
   useEffect(() => {
     if (!ready || !loggedIn || accountPhone) return;
     if (authTransport() === "live") return;
@@ -1189,8 +998,7 @@ export function AppProvider({
     );
   }, []);
 
-  /* One conditional GET per load: the stored ETag turns a fresh branding into
-     a 304, and any failure simply leaves the palette that is already applied. */
+  // One conditional GET per load: the stored ETag turns a fresh branding into a 304
   useEffect(() => {
     if (
       !apiConfigured() ||
@@ -1207,23 +1015,13 @@ export function AppProvider({
         if (safe) setBrandingCache({ etag: result.etag, branding: safe });
       })
       .catch(() => {
-        // Branding is cosmetic and the backend may be unreachable offline: the
-        // built-in palette (or the cached one) stays and the next load retries.
+        // Branding is cosmetic and the backend may be unreachable offline
       });
   }, [brandingReady, brandingCache?.etag, initialBranding, setBrandingCache]);
 
-  /* ------------------------------------------------------------------------ */
-  /* Session: one refresh at a time, one token in memory, none in storage.     */
-  /* ------------------------------------------------------------------------ */
+  // Session: one refresh at a time, one token in memory, none in storage
 
-  /*
-   * `/refresh` rotates the token on every success and treats a replayed token
-   * as theft — the whole family is revoked — so two tabs refreshing at the same
-   * moment would sign the customer out through nothing but eagerness. The
-   * coordinator keeps one refresh per tab and the storage lock keeps one per
-   * browser; the lock is lazy-initialised because it names this tab, and a tab
-   * that cloned the name would wait on itself.
-   */
+  // /refresh rotates the token on every success and treats a replayed token as theft
   const coordinatorRef = useRef<RefreshCoordinator | null>(null);
   if (!coordinatorRef.current) {
     coordinatorRef.current = createRefreshCoordinator({
@@ -1247,9 +1045,7 @@ export function AppProvider({
     setRefreshing(true);
     try {
       const next = await coordinator.refresh();
-      // A rotation that worked is proof the session is alive: the budget below
-      // counts a streak of failures, not failures for the whole page load, and
-      // a retry that is no longer needed is cancelled rather than left armed.
+      // A rotation that worked is proof the session is alive
       refreshRetries.current = 0;
       retryDeadline.current = null;
       setRefreshRetryAt(null);
@@ -1259,11 +1055,7 @@ export function AppProvider({
     }
   }, []);
 
-  /*
-   * A refused refresh is the end of the session, not a retry candidate. It
-   * clears everything and says so once: an expired session that quietly
-   * re-prompted on every screen would look like a broken app.
-   */
+  // A refused refresh is the end of the session, not a retry candidate
   const expireSession = useCallback(() => {
     applyGrant(null);
     setCustomer(null);
@@ -1272,11 +1064,9 @@ export function AppProvider({
       setAddresses([]);
       setSelectedAddressId(null);
     }
-    // An expired session is a sign-out: the account data goes back to the
-    // neutral view rather than staying on screen for the next person.
+    // An expired session is a sign-out: the account data goes back to the // neutral view
     releaseLocalAccount();
-    // The session is over, so a retry that was waiting on it is cancelled
-    // rather than left to spend a refresh on an empty cookie jar.
+    // The session is over, so a retry that was waiting on it is cancelled // rather than
     refreshRetries.current = 0;
     retryDeadline.current = null;
     setRefreshRetryAt(null);
@@ -1292,23 +1082,7 @@ export function AppProvider({
     t,
   ]);
 
-  /*
-   * Which refresh failures end the session, and which only cost a retry.
-   *
-   * The guide is explicit about the first group: any 401 from `/refresh`, and
-   * the 409s the refresh-token family answers with, mean the token is expired,
-   * revoked or spent twice, so the customer signs in again. Everything else —
-   * the network is down, the tenant answered 500, the request timed out — says
-   * nothing about whether the session is valid, and signing somebody out for a
-   * stall throws away a full cart. Those get a bounded backoff instead, and a
-   * session that still cannot be refreshed after it is admitted as over.
-   *
-   * One failure schedules one retry, at most. Several callers can be waiting on
-   * the same single-flight refresh — the boot effect and the proactive effect
-   * both are on a reload with no grant — and each attaches its own handler to
-   * the same rejection. Counting every handler would spend the budget twice as
-   * fast as the customer makes attempts.
-   */
+  // Which refresh failures end the session, and which only cost a retry
   const handleRefreshFailure = useCallback(
     (error: unknown) => {
       if (isFatalRefreshError(error)) {
@@ -1331,8 +1105,7 @@ export function AppProvider({
   const authFetch = useMemo<AuthFetch>(
     () =>
       createAuthFetch({
-        // The grant is read through a ref so a request already in flight never
-        // retries with the token it was built with.
+        // The grant is read through a ref so a request already in flight never // retries with
         getGrant: () => grantRef.current,
         refresh: refreshNow,
         onSignedOut: expireSession,
@@ -1342,9 +1115,7 @@ export function AppProvider({
     [refreshNow, expireSession, tenantApiBaseUrl],
   );
 
-  // Customer addresses belong to the API, not to this device. Demo mode keeps
-  // its seeded values; a live signed-in customer replaces them as soon as a
-  // bearer token is available.
+  // Customer addresses belong to the API, not to this device
   useEffect(() => {
     if (
       !ready ||
@@ -1386,9 +1157,7 @@ export function AppProvider({
     setSelectedAddressId,
   ]);
 
-  // Order history is the tenant's too: the dashboard is the record of what was
-  // ordered, so the storefront reads it back rather than trusting this device.
-  // Demo mode keeps its seeded rows.
+  // Order history is the tenant's too: the dashboard is the record of what was //
   useEffect(() => {
     if (
       !ready ||
@@ -1416,42 +1185,26 @@ export function AppProvider({
     };
   }, [ready, customer, sessionStatus, authFetch, lang, setOrders]);
 
-  /*
-   * An older build kept the refresh token in `localStorage`. Hand it to the app
-   * server once — it goes into the httpOnly jar and is never sent back — and
-   * the identity the hook already rewrote is all that remains on the device.
-   */
+  // An older build kept the refresh token in localStorage
   useEffect(() => {
     if (!sessionReady || !customer) return;
     const legacy = storedRefreshToken.current;
     if (!legacy || authTransport() === "demo") return;
-    // One-shot by design: the stored session has already been rewritten with
-    // the identity alone, so this ref holds the last copy in the browser.
+    // One-shot by design: the stored session has already been rewritten with // the
     storedRefreshToken.current = null;
     const pending = attachStoredRefresh(legacy)
       .then(() => undefined)
       .catch(() => {
-        // A failed adoption costs a sign-in, not a security promise: the cookie
-        // jar stays empty and the refresh below answers 401.
+        // A failed adoption costs a sign-in, not a security promise
       });
     adoptionPending.current = pending;
-    // Dropped as soon as it lands, so the proactive effect below can resume: a
-    // ref that stayed set would read as an adoption in flight for the rest of
-    // the page load and every later refresh would silently wait for it.
+    // Dropped as soon as it lands, so the proactive effect below can resume
     void pending.finally(() => {
       if (adoptionPending.current === pending) adoptionPending.current = null;
     });
   }, [customer, sessionReady]);
 
-  /*
-   * A reload keeps the identity but not the access token, which now lives only
-   * in memory. Minting a fresh one here is what turns "still signed in" from a
-   * claim into a fact — and it runs once per load, not once per render.
-   *
-   * It waits for the adoption above because a refresh that beats the cookie to
-   * the server is a refresh with nothing to spend, and the honest answer to
-   * that is a 401 that signs out a session which was still good.
-   */
+  // A reload keeps the identity but not the access token, which now lives only in memory
   useEffect(() => {
     if (!sessionReady || !customer || recoveringSession.current) return;
     if (authTransport() === "demo") return;
@@ -1462,17 +1215,7 @@ export function AppProvider({
       .catch(handleRefreshFailure);
   }, [customer, grant, sessionReady, refreshNow, handleRefreshFailure]);
 
-  /*
-   * Access tokens refresh a minute before they expire, once per expiry window.
-   * `handleRefreshFailure` decides whether a failure ends the session or only
-   * postpones the attempt, so a network that is briefly down cannot sign the
-   * customer out — and a session that is genuinely gone is not retried.
-   *
-   * It waits behind the adoption for the same reason the boot refresh does: a
-   * rotation sent before the handed-over cookie lands is a rotation with
-   * nothing to spend, and it would answer 401 against a session still worth
-   * keeping.
-   */
+  // Access tokens refresh a minute before they expire, once per expiry window
   useEffect(() => {
     if (!customer || authTransport() === "demo") return;
     if (adoptionPending.current) return;
@@ -1487,16 +1230,12 @@ export function AppProvider({
     };
   }, [customer, grant, refreshNow, handleRefreshFailure, refreshRetryAt]);
 
-  /*
-   * The backoff itself: clearing the deadline re-runs the effects above, which
-   * is the retry. One set of rules rather than a second path to keep in step.
-   */
+  // The backoff itself: clearing the deadline re-runs the effects above
   useEffect(() => {
     if (refreshRetryAt === null) return;
     const timer = setTimeout(
       () => {
-        // The window is over: mark it spent so the next failure is allowed to
-        // schedule one of its own.
+        // The window is over: mark it spent so the next failure is allowed to // schedule one
         retryDeadline.current = null;
         setRefreshRetryAt(null);
       },
@@ -1624,7 +1363,7 @@ export function AppProvider({
       });
       clearPendingReferral();
 
-      // Completion rotates the pair, so the in-memory grant has to move with it.
+      // Completion rotates the pair, so the in-memory grant has to move with it
       const nextGrant = grantFromTokens(result.session);
       if (nextGrant) applyGrant(nextGrant);
 
@@ -1684,12 +1423,10 @@ export function AppProvider({
 
   const login = useCallback(
     (payload?: CustomerSessionPayload | null) => {
-      // Re-arm logout: it is deliberately once-per-session so a double tap
-      // cannot fire two revokes.
+      // Re-arm logout: it is deliberately once-per-session so a double tap // cannot fire two
       loggingOut.current = false;
       if (payload) {
-        // A session from the API is the source of truth, so the demo flag is
-        // cleared rather than left disagreeing with it.
+        // A session from the API is the source of truth
         const next = identityFromPayload(payload);
         applyGrant(grantFromPayload(payload));
         setCustomer(next);
@@ -1698,15 +1435,11 @@ export function AppProvider({
           setAddresses([]);
           setSelectedAddressId(null);
         }
-        // The number that just verified owns the history: against the simulator
-        // the saved slot is the answer, and against the live API this does
-        // nothing at all.
+        // The number that just verified owns the history
         adoptLocalAccount(next.phoneNumber);
-        // A sign-in always starts a new recovery window; the reload effect must
-        // not fire for the token this response just handed us.
+        // A sign-in always starts a new recovery window
         recoveringSession.current = true;
-        // A fresh session gets a fresh retry budget rather than inheriting the
-        // one the previous account burned through.
+        // A fresh session gets a fresh retry budget rather than inheriting the // one the
         refreshRetries.current = 0;
         setRefreshRetryAt(null);
       } else {
@@ -1728,9 +1461,7 @@ export function AppProvider({
   );
 
   const logout = useCallback(() => {
-    // The local clear is unconditional and synchronous; the revoke is the
-    // courtesy that follows. A dead network must never leave a customer
-    // appearing signed in on a shared device.
+    // The local clear is unconditional and synchronous
     if (loggingOut.current) return;
     loggingOut.current = true;
     if (authTransport() !== "demo") {
@@ -1743,11 +1474,9 @@ export function AppProvider({
       setAddresses([]);
       setSelectedAddressId(null);
     }
-    // The account belonged to that customer, so a shared device is left with
-    // the neutral seeded profile rather than someone else's name and phone.
+    // The account belonged to that customer
     setProfile(seedProfile);
-    // And the same for what they saved: their history stays in their own slot
-    // for their next login, not on screen for the next person.
+    // And the same for what they saved: their history stays in their own slot // for their
     releaseLocalAccount();
     // The next sign-in on this page load earns its own recovery refresh.
     recoveringSession.current = false;
@@ -1901,8 +1630,7 @@ export function AppProvider({
     [lines],
   );
 
-  /* The server owns coupons: the code is checked and the discount quoted by
-     POST /api/v1/coupons/validate, never worked out in the browser. */
+  // The server owns coupons: the code is checked and the discount quoted by POST
   const couponFee = fulfilment === "delivery" ? (currentDeliveryFee ?? 0) : 0;
   const [couponDiscount, setCouponDiscount] = useState(0);
   useEffect(() => {
@@ -1919,8 +1647,7 @@ export function AppProvider({
       .catch((error) => {
         if (stale) return;
         setCouponDiscount(0);
-        // A coupon the server no longer accepts (deactivated, expired, cart
-        // below its minimum) is dropped with the reason; a network blip is not.
+        // A coupon the server no longer accepts (deactivated, expired
         if (error instanceof TenantApiError) {
           setCoupon(null);
           toast(t(couponErrorMessage(error)), "info");
@@ -1985,17 +1712,12 @@ export function AppProvider({
           /^\d+$/.test(order.id) ? Math.max(max, Number(order.id)) : max,
         10000,
       );
-      /*
-       * A signed-in customer's order is placed on the tenant API, which is what
-       * the restaurant's dashboard reads. The local order below only exists for
-       * the demo path, where there is no server row to write.
-       */
+      // A signed-in customer's order is placed on the tenant API
       let serverId: string | null = null;
       if (customer && authTransport() === "live") {
         const apiMethod = apiPaymentMethod(paymentMethod);
         const payload = {
-          // Delivery orders let the server pick the branch from the address
-          // pin; sending a branch id there is rejected.
+          // Delivery orders let the server pick the branch from the address // pin
           branchId: fulfilment === "pickup" ? (branch?.id ?? null) : null,
           fulfilmentType: fulfilment === "pickup" ? 1 : 0,
           address: fulfilment === "pickup" ? t(branch?.name ?? "") : deliveryAddress,
@@ -2019,14 +1741,11 @@ export function AppProvider({
           const placed = await orderApi.place(payload, authFetch, idempotencyKey());
           serverId = placed?.orderNumber ? String(placed.orderNumber) : null;
         } catch (error) {
-          // A rejected order must not empty the cart or pretend it was placed.
-          // Tell the customer why (branch closed, delivery unavailable, ...)
-          // instead of the generic failure.
+          // A rejected order must not empty the cart or pretend it was placed
           toast(t(placeOrderErrorMessage(error)), "error");
           return null;
         }
-        // InstaPay/wallet orders need the receipt on the server: the
-        // restaurant confirms the payment from the dashboard before cooking.
+        // InstaPay/wallet orders need the receipt on the server
         if (serverId && proof) {
           try {
             await uploadPaymentProof(
@@ -2281,12 +2000,7 @@ export function useApp() {
   return context;
 }
 
-/**
- * Context-optional read for chrome that can legitimately render outside the
- * provider tree — the root loading fallback is prerendered inside
- * `/_global-error`, where AppProvider does not exist. Components using this
- * must fall back to untranslated (Arabic-first) copy.
- */
+// Context-optional read for chrome that can legitimately render outside the provider
 export function useOptionalApp() {
   return useContext(AppContext);
 }

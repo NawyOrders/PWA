@@ -1,11 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEMO_MAX_ATTEMPTS, OTP_LENGTH, generateOtpCode } from "@/lib/otp";
 
-/**
- * Feeds `getRandomValues` a scripted sequence so the rejection branch and the
- * exhausted-draw branch are reachable without waiting for a one-in-ten-million
- * accident.
- */
+// Feeds getRandomValues a scripted sequence so the rejection branch and the
 function stubRandomValues(values: number[]) {
   let index = 0;
   vi.stubGlobal("crypto", {
@@ -44,8 +40,7 @@ describe("generateOtpCode", () => {
   it("spreads the digits instead of repeating one value", () => {
     const codes = Array.from({ length: 2_000 }, () => generateOtpCode());
 
-    // A constant or a counter shows up as one or two distinct values here; true
-    // randomness over 2,000 six-digit codes gives near-2,000 distinct ones.
+    // A constant or a counter shows up as one or two distinct values here
     expect(new Set(codes).size).toBeGreaterThan(1_900);
   });
 
@@ -55,8 +50,7 @@ describe("generateOtpCode", () => {
     for (const char of digits) counts[Number(char)] += 1;
 
     const expected = digits.length / 10;
-    // A 10% band is ~7 standard deviations for this sample size, so it only
-    // fails if the generator is actually biased (e.g. `% 10` without rejection).
+    // A 10% band is ~7 standard deviations for this sample size
     for (const count of counts) {
       expect(count).toBeGreaterThan(expected * 0.9);
       expect(count).toBeLessThan(expected * 1.1);
@@ -64,8 +58,7 @@ describe("generateOtpCode", () => {
   });
 
   it("redraws values that would skew the digits", () => {
-    // 4294967295 is above the largest multiple of ten below 2^32, so it must be
-    // skipped rather than folded into a digit.
+    // 4294967295 is above the largest multiple of ten below 2^32
     stubRandomValues([4294967295, 4294967295, 7, 1, 2, 3, 4, 5, 6]);
 
     expect(generateOtpCode()).toBe("712345");

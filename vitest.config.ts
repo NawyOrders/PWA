@@ -13,12 +13,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     globals: true,
-    // User-event interaction tests run several seconds each on CI-class
-    // hardware; the default 5s ceiling is too tight for the slowest flows.
-    // 30s, not 15s: the suite runs 46 jsdom environments in parallel, and the
-    // two longest demo-code cases (a 45-tick countdown walk, and five typed
-    // wrong codes) land at the ceiling under that contention while passing in
-    // isolation. The ceiling only ever hides a hung test, never a wrong one.
+    // User-event interaction tests run several seconds each on CI-class // hardware
     testTimeout: 30000,
     setupFiles: ["./src/test/setup.tsx"],
     include: ["src/**/*.test.{ts,tsx}"],
@@ -31,8 +26,7 @@ export default defineConfig({
       include: [
         "src/lib/**/*.ts",
         "src/hooks/**/*.ts",
-        // The BFF routes hold the refresh cookie, so they are gated like the
-        // library code they delegate to.
+        // The BFF routes hold the refresh cookie
         "src/app/api/auth/**/route.ts",
         "src/components/providers.tsx",
         "src/components/addresses-view.tsx",

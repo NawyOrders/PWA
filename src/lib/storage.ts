@@ -1,9 +1,4 @@
-/**
- * Single entry point for browser persistence.
- *
- * Keys live here so a typo cannot silently create a second store, and every
- * read is defensive: corrupt or blocked storage falls back to seed data.
- */
+// Single entry point for browser persistence
 
 export const storageKeys = {
   cart: "nawy-cart-v1",
@@ -41,6 +36,6 @@ export function writeStorage(key: string, value: unknown): void {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // Storage can be full or disabled (private mode); state still works in memory.
+    // Storage can be full or disabled (private mode); state still works in memory
   }
 }

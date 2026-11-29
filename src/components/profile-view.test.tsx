@@ -24,11 +24,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-/**
- * The three counts on the account screen are the customer's own saved data, not
- * constants from the seed file: a balance in particular used to be the same 320
- * for everybody who ever signed in on the device.
- */
+// The three counts on the account screen are the customer's own saved data
 
 /** The number rendered directly above a stat label. */
 function statValue(label: string): string {

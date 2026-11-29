@@ -7,9 +7,7 @@ export const metadata: Metadata = {
   title: "تتبع الطلب",
 };
 
-// Order ids are created on the client (localStorage), so the set of valid
-// params is unknown at build time. Mark the route as blocking so the dynamic
-// segment can render at request time instead of failing prerender.
+// Order ids are created on the client (localStorage)
 export const instant = false;
 
 function TrackingFallback() {

@@ -1,12 +1,4 @@
-/**
- * Customer loyalty client for the tenant API (`/api/v1/loyalty/*`).
- *
- * Only the basics of the customer loyalty guide: hub, rewards catalog, voucher
- * wallet, points ledger, cart points preview and the checkout voucher rules.
- * Every request goes through the signed `authFetch`, so the bearer token never
- * leaves the session layer. Ids that reach a URL are encoded, and enum filters
- * are checked against the documented wire values before they are sent.
- */
+// Customer loyalty client for the tenant API (/api/v1/loyalty/*)
 
 import type { AuthFetch } from "@/lib/session";
 import { TenantApiError, tenantRequest } from "@/lib/tenant-menu";
@@ -200,7 +192,7 @@ export const loyaltyApi = {
       authFetch,
     ),
 
-  /** One idempotency key per user intent: pass the same key when retrying the same tap. */
+  // One idempotency key per user intent: pass the same key when retrying the same tap
   redeem: (authFetch: AuthFetch, rewardId: string, idempotencyKey: string) => {
     if (!idempotencyKey || idempotencyKey.length > 128) throw new Error("loyalty:bad-idempotency-key");
     return tenantRequest<RedeemResult>(
@@ -234,7 +226,7 @@ export const loyaltyApi = {
   },
 };
 
-/** The server's error key (`Loyalty.X`) the customer-facing message hangs on. */
+// The server's error key (Loyalty.X) the customer-facing message hangs on
 export function loyaltyErrorKey(error: unknown): string | null {
   if (!(error instanceof TenantApiError)) return null;
   const key = Object.keys(error.errors ?? {}).find((k) => k.startsWith("Loyalty.") || k.startsWith("Idempotency."));
@@ -257,7 +249,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   "Idempotency.InProgress": "الطلب لسه بيتنفذ، استنى لحظة",
 };
 
-/** Arabic source text for a failed loyalty call; never the raw server string. */
+// Arabic source text for a failed loyalty call; never the raw server string
 export function loyaltyErrorMessage(error: unknown): string {
   const key = loyaltyErrorKey(error);
   if (key && ERROR_MESSAGES[key]) return ERROR_MESSAGES[key];

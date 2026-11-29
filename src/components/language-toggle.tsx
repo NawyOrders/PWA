@@ -3,12 +3,7 @@
 import { Globe } from "lucide-react";
 import { useApp } from "@/components/providers";
 
-/**
- * Language switch for the app chrome. The settings page owns the full
- * عربي / English segmented control; this is the one-tap shortcut that lives in
- * the navbar (desktop) and the store header (mobile) so the whole app can be
- * flipped without leaving the current screen.
- */
+// Language switch for the app chrome
 export function LanguageToggle({
   variant = "pill",
   className = "",

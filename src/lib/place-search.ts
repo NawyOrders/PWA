@@ -2,14 +2,14 @@ import type { SavedAddress } from "@/lib/account-data";
 import { areas } from "@/lib/geo";
 import type { Lang } from "@/lib/i18n";
 
-/** One searchable target on the delivery map: a saved address or a known district. */
+// One searchable target on the delivery map: a saved address or a known district
 export type Place = {
   key: string;
   title: string;
   subtitle: string;
   lat: number;
   lng: number;
-  /** Saved addresses can also become the active delivery address; districts only move the map. */
+  // Saved addresses can also become the active delivery address
   saved: boolean;
   addressId?: string;
 };
@@ -18,10 +18,7 @@ export type Provider = "nominatim" | "photon";
 
 export const deliveryAreaLabel = (lang: Lang) => (lang === "ar" ? "منطقة توصيل" : "Delivery area");
 
-/**
- * Local place search shared by every map surface; worldwide results are added
- * from the map geocoder in use-map-places.
- */
+// Local place search shared by every map surface
 export function searchPlaces({
   query,
   addresses,
@@ -38,7 +35,7 @@ export function searchPlaces({
   const term = query.trim().toLowerCase();
   if (!term) return [];
 
-  // Data is Arabic-first, so a query has to match the stored value and its translation.
+  // Data is Arabic-first, so a query has to match the stored value and its translation
   const matches = (value: string) => value.toLowerCase().includes(term) || t(value).toLowerCase().includes(term);
 
   const fromSaved = addresses
