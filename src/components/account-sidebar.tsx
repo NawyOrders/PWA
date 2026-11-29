@@ -7,6 +7,7 @@ import {
   Headset,
   Heart,
   LogOut,
+  Coins,
   MapPinned,
   Settings2,
   UserRound,
@@ -27,7 +28,7 @@ const navItems: NavItem[] = [
 
 export function AccountSidebar({ active }: { active: string }) {
   const router = useRouter();
-  const { logout, t } = useApp();
+  const { logout, t, loyaltyEnabled } = useApp();
 
   const signOut = () => {
     logout();
@@ -39,7 +40,7 @@ export function AccountSidebar({ active }: { active: string }) {
       <div className="card p-4">
         <p className="px-2 text-[11px] font-semibold text-muted">{t("إدارة الحساب")}</p>
         <div className="motion-stagger mt-3 space-y-1.5">
-          {navItems.map((item) => {
+          {(loyaltyEnabled ? [...navItems.slice(0, 3), { href: "/loyalty", label: "نقاطي والمكافآت", icon: Coins }, ...navItems.slice(3)] : navItems).map((item) => {
             const isActive = item.href === active;
             const Icon = item.icon;
             return (

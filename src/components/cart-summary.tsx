@@ -7,6 +7,7 @@ import { useState, type ReactNode } from "react";
 import { ArrowLeft, Tag } from "lucide-react";
 import { useApp } from "@/components/providers";
 import { formatPrice } from "@/lib/data";
+import { LoyaltyCheckout } from "@/components/loyalty-checkout";
 
 export function CartSummary({
   ctaLabel,
@@ -137,6 +138,8 @@ export function CartSummary({
           </p>
         ) : null}
       </div>
+
+      <LoyaltyCheckout delivery={delivery} />
 
       <dl className="mt-4 space-y-3 border-t border-line pt-4 text-sm">
         <div className="flex items-center justify-between">

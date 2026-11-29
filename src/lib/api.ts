@@ -29,6 +29,7 @@
  */
 
 import { getRuntimeTenantApiBaseUrl } from "@/lib/runtime-tenant";
+import { normalizeReferralCode } from "@/lib/referral";
 
 /* -------------------------------------------------------------------------- */
 /* Configuration                                                              */
@@ -207,6 +208,8 @@ export type RestaurantBranding = {
   messengerUrl?: string | null;
   socialLinks?: Record<string, string> | null;
   eTag?: string | null;
+  /** Loyalty opt-in gate: every loyalty surface stays hidden unless this is exactly `true`. */
+  isLoyaltyEnabled?: boolean;
   branches?: RestaurantBranch[] | null;
 };
 
@@ -1258,6 +1261,8 @@ export async function completeProfile(options: {
   firstName: string;
   lastName: string;
   email?: string | null;
+  /** Optional friend's referral code (loyalty); dropped unless it is a plain code. */
+  referralCode?: string | null;
 }): Promise<CompleteProfileData> {
   if (authTransport() === "mock") {
     const mock = await mockTransport();
@@ -1265,6 +1270,7 @@ export async function completeProfile(options: {
   }
 
   const email = (options.email ?? "").trim().slice(0, 200);
+  const referralCode = normalizeReferralCode(options.referralCode);
   const response = await rawRequest("/api/auth/profile", {
     method: "POST",
     target: "local",
@@ -1274,6 +1280,7 @@ export async function completeProfile(options: {
       firstName: options.firstName.trim().slice(0, 100),
       lastName: options.lastName.trim().slice(0, 100),
       ...(email ? { email } : {}),
+      ...(referralCode ? { referralCode } : {}),
     },
   });
   const data = unwrap<{

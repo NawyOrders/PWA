@@ -5,7 +5,7 @@
  * chrome, links and login screen all agree on the same rules.
  */
 
-export const PROTECTED_PREFIXES = ["/profile", "/checkout", "/orders", "/addresses"] as const;
+export const PROTECTED_PREFIXES = ["/profile", "/checkout", "/orders", "/addresses", "/loyalty"] as const;
 
 export const DEFAULT_AUTH_REDIRECT = "/profile";
 

@@ -314,6 +314,7 @@ export function sanitizeBranding(value: unknown): RestaurantBranding | null {
     const color = safeColor(value[key]);
     if (color) clean[key] = color;
   }
+  if (value.isLoyaltyEnabled === true) clean.isLoyaltyEnabled = true;
   const eTag = safeText(value.eTag, 120);
   if (eTag) clean.eTag = eTag;
 

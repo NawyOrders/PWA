@@ -13,6 +13,7 @@ import {
   MapPinned,
   Settings2,
   ShoppingBag,
+  Coins,
   Star,
   type LucideProps,
 } from "lucide-react";
@@ -39,7 +40,7 @@ const accountLinks: {
 ];
 
 export function ProfileView() {
-  const { favorites, lang, logout, orders, points, profile, t, branding } = useApp();
+  const { favorites, lang, logout, orders, points, profile, t, branding, loyaltyEnabled } = useApp();
   const router = useRouter();
   const storeName = brandingName(branding, lang);
   const stats = [
@@ -102,8 +103,8 @@ export function ProfileView() {
             })}
           </section>
 
-          <div className="motion-stagger grid grid-cols-4 gap-3">
-            {quickLinks.map((link) => {
+          <div className={`motion-stagger grid gap-3 ${loyaltyEnabled ? "grid-cols-5" : "grid-cols-4"}`}>
+            {(loyaltyEnabled ? [...quickLinks.slice(0, 1), { label: "نقاطي والمكافآت", href: "/loyalty", icon: Coins }, ...quickLinks.slice(1)] : quickLinks).map((link) => {
               const Icon = link.icon;
               return (
                 <Link

@@ -45,6 +45,7 @@ import {
   formatCountdown,
   resendCooldownSeconds,
 } from "@/lib/otp-clock";
+import { clearPendingReferral, pendingReferralCode } from "@/lib/referral";
 import { DEMO_MAX_ATTEMPTS, OTP_LENGTH, generateOtpCode } from "@/lib/otp";
 import { localCustomer, rememberLocalCustomer } from "@/lib/local-customers";
 
@@ -105,7 +106,7 @@ const NEW_CODE_REQUIRED_CODES = new Set([
 
 export function LoginView({ next = "/profile", mode = "Login" }: { next?: string; mode?: OtpPurpose }) {
   const router = useRouter();
-  const { login, updateProfile, adoptLocalAccount, toast, t, loggedIn, ready, profile } = useApp();
+  const { login, updateProfile, adoptLocalAccount, toast, t, loggedIn, ready, profile, loyaltyEnabled } = useApp();
   const transport = authTransport();
   const [phone, setPhone] = useState("");
   const [fullName, setFullName] = useState("");
@@ -542,7 +543,9 @@ export function LoginView({ next = "/profile", mode = "Login" }: { next?: string
             firstName,
             lastName,
             email: payload.email,
+            referralCode: loyaltyEnabled ? pendingReferralCode() : null,
           });
+          clearPendingReferral();
           session = {
             ...session,
             customerId: completed.profile.customerId || session.customerId,
