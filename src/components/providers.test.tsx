@@ -338,6 +338,121 @@ describe("AppProvider — discounts and notes", () => {
     await waitFor(() => expect(result.current.couponDiscount).toBe(25));
   });
 
+  function liveCoupons() {
+    apiMode.transport = "live";
+    api.fetchBranding.mockResolvedValue({ notModified: true, branding: null, etag: null });
+    api.refreshSession.mockResolvedValue(tokenPair());
+  }
+
+  it("applying the same coupon again does not ask the server or change the discount", async () => {
+    liveCoupons();
+    couponValidate.mockResolvedValue({ code: "PABLO20", totalDiscountAmount: 25 });
+    const { result } = await seededApp();
+    await act(async () => { await result.current.applyCoupon("PABLO20"); });
+    await waitFor(() => expect(result.current.couponDiscount).toBe(25));
+    const calls = couponValidate.mock.calls.length;
+    let again: Awaited<ReturnType<typeof result.current.applyCoupon>> | undefined;
+    await act(async () => { again = await result.current.applyCoupon(" pablo20 "); });
+    expect(again).toEqual({ ok: true });
+    expect(couponValidate).toHaveBeenCalledTimes(calls);
+    expect(result.current.couponDiscount).toBe(25);
+  });
+
+  it("ignores parallel apply calls and keeps a single discount", async () => {
+    liveCoupons();
+    let release: (value: unknown) => void = () => undefined;
+    couponValidate.mockImplementation(
+      (code: string) => new Promise((resolve) => { release = () => resolve({ code, totalDiscountAmount: 25 }); }),
+    );
+    const { result } = await seededApp();
+    let first: Promise<unknown> | undefined;
+    let second: Awaited<ReturnType<typeof result.current.applyCoupon>> | undefined;
+    await act(async () => {
+      first = result.current.applyCoupon("PABLO20");
+      second = await result.current.applyCoupon("OTHER10");
+    });
+    expect(second).toMatchObject({ ok: false });
+    expect(couponValidate).toHaveBeenCalledTimes(1);
+    await act(async () => { release(null); await first; });
+    expect(result.current.coupon).toBe("PABLO20");
+    await waitFor(() => expect(result.current.couponDiscount).toBe(25));
+  });
+
+  it("a second code replaces the first instead of adding to it", async () => {
+    liveCoupons();
+    couponValidate.mockImplementation(async (code: string) => ({
+      code: code.toUpperCase(),
+      totalDiscountAmount: code.toUpperCase() === "BIG" ? 40 : 25,
+    }));
+    const { result } = await seededApp();
+    await act(async () => { await result.current.applyCoupon("SMALL"); });
+    await waitFor(() => expect(result.current.couponDiscount).toBe(25));
+    await act(async () => { await result.current.applyCoupon("BIG"); });
+    await waitFor(() => expect(result.current.coupon).toBe("BIG"));
+    await waitFor(() => expect(result.current.couponDiscount).toBe(40));
+  });
+
+  it("never discounts more than the order itself", async () => {
+    liveCoupons();
+    couponValidate.mockResolvedValue({ code: "HUGE", totalDiscountAmount: 100000 });
+    const { result } = await seededApp();
+    await act(async () => { await result.current.applyCoupon("HUGE"); });
+    await waitFor(() => expect(result.current.couponDiscount).toBeGreaterThan(0));
+    expect(result.current.couponDiscount).toBeLessThanOrEqual(result.current.subtotal + 1000);
+    expect(result.current.couponDiscount).toBeLessThan(100000);
+  });
+
+  it("drops the discount at once when the cart changes, until the server re-quotes it", async () => {
+    liveCoupons();
+    couponValidate.mockResolvedValue({ code: "PABLO20", totalDiscountAmount: 25 });
+    const { result } = await seededApp();
+    await act(async () => { await result.current.applyCoupon("PABLO20"); });
+    await waitFor(() => expect(result.current.couponDiscount).toBe(25));
+    let release: (value: unknown) => void = () => undefined;
+    couponValidate.mockImplementation(() => new Promise((resolve) => { release = () => resolve({ code: "PABLO20", totalDiscountAmount: 10 }); }));
+    act(() => result.current.addItem(seedCart[0].productId, { size: seedCart[0].size, price: seedCart[0].price }));
+    expect(result.current.couponDiscount).toBe(0);
+    await act(async () => { release(null); });
+    await waitFor(() => expect(result.current.couponDiscount).toBe(10));
+  });
+
+  it("keeps the coupon after a reload without granting a second discount", async () => {
+    liveCoupons();
+    couponValidate.mockResolvedValue({ code: "PABLO20", totalDiscountAmount: 25 });
+    const first = await seededApp();
+    await act(async () => { await first.result.current.applyCoupon("PABLO20"); });
+    await waitFor(() => expect(localStorage.getItem(storageKeys.coupon)).toContain("PABLO20"));
+    first.unmount();
+    const reloaded = await app();
+    await waitFor(() => expect(reloaded.result.current.couponDiscount).toBe(25));
+    expect(reloaded.result.current.coupon).toBe("PABLO20");
+  });
+
+  it("retries a failed checkout with the same Idempotency-Key, and a refused one with a new key", async () => {
+    liveCoupons();
+    const { orderApi } = await import("@/lib/tenant-orders");
+    const place = vi.spyOn(orderApi, "place");
+    place.mockRejectedValueOnce(new Error("network")).mockRejectedValueOnce(new Error("network"));
+    place.mockResolvedValueOnce({ orderNumber: "10300" } as never);
+    const { result } = await seededApp();
+    act(() => result.current.login(sessionPayload()));
+    await waitFor(() => expect(result.current.customer).not.toBeNull());
+    await act(async () => { await result.current.placeOrder("cash"); });
+    await act(async () => { await result.current.placeOrder("cash"); });
+    await act(async () => { await result.current.placeOrder("cash"); });
+    const keys = place.mock.calls.map((call) => call[2]);
+    expect(keys).toHaveLength(3);
+    expect(new Set(keys).size).toBe(1);
+
+    place.mockReset();
+    place.mockRejectedValueOnce(new TenantApiError(409, { "PlaceOrder.BranchClosed": "closed" }));
+    place.mockResolvedValueOnce({ orderNumber: "10301" } as never);
+    await act(async () => { await result.current.placeOrder("cash"); });
+    await act(async () => { await result.current.placeOrder("cash"); });
+    expect(place.mock.calls[1][2]).not.toBe(place.mock.calls[0][2]);
+    place.mockRestore();
+  });
+
   it("never grants a coupon discount in the offline demo", async () => {
     const { result } = await app();
     await act(async () => {

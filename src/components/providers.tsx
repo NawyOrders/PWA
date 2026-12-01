@@ -1653,22 +1653,32 @@ export function AppProvider({
 
   // The server owns coupons: the code is checked and the discount quoted by POST
   const couponFee = fulfilment === "delivery" ? (currentDeliveryFee ?? 0) : 0;
-  const [couponDiscount, setCouponDiscount] = useState(0);
+  // The quoted discount belongs to one exact (code, subtotal, fee). A quote
+  // that no longer matches the cart is never shown or sent as a discount, so
+  // editing the cart cannot leave an old discount on a new total.
+  const [couponQuote, setCouponQuote] = useState<{ key: string; amount: number } | null>(null);
+  const couponKey = coupon ? `${coupon.toUpperCase()}|${subtotal}|${couponFee}` : "";
+  const couponDiscount = useMemo(() => {
+    if (!coupon || !couponQuote || couponQuote.key !== couponKey) return 0;
+    // One discount per order, never more than the order itself
+    return Math.min(Math.max(0, couponQuote.amount), subtotal + couponFee);
+  }, [coupon, couponQuote, couponKey, subtotal, couponFee]);
   useEffect(() => {
     if (!coupon || subtotal <= 0 || authTransport() !== "live") {
-      setCouponDiscount(0);
+      setCouponQuote(null);
       return;
     }
     let stale = false;
+    const key = couponKey;
     couponApi
       .validate(coupon, subtotal, couponFee)
       .then((quote) => {
-        if (!stale) setCouponDiscount(Math.max(0, Number(quote.totalDiscountAmount) || 0));
+        if (!stale) setCouponQuote({ key, amount: Math.max(0, Number(quote.totalDiscountAmount) || 0) });
       })
       .catch((error) => {
         if (stale) return;
-        setCouponDiscount(0);
-        // A coupon the server no longer accepts (deactivated, expired
+        setCouponQuote(null);
+        // A coupon the server no longer accepts (deactivated, expired, used up)
         if (error instanceof TenantApiError) {
           setCoupon(null);
           toast(t(couponErrorMessage(error)), "info");
@@ -1680,6 +1690,7 @@ export function AppProvider({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [coupon, subtotal, couponFee]);
 
+  const applyingCoupon = useRef(false);
   const applyCoupon = useCallback(
     async (code: string): Promise<{ ok: true } | { ok: false; message: string }> => {
       const trimmed = code.trim();
@@ -1687,21 +1698,39 @@ export function AppProvider({
       if (authTransport() !== "live") {
         return { ok: false, message: "كود الخصم غير صحيح" };
       }
+      // Applying the code that is already on the order changes nothing
+      if (coupon && coupon.toUpperCase() === trimmed.toUpperCase()) return { ok: true };
+      // Repeated taps or parallel calls while one check is running are ignored
+      if (applyingCoupon.current) return { ok: false, message: "جاري التحقق من كود الخصم" };
+      applyingCoupon.current = true;
       try {
         const quote = await couponApi.validate(trimmed, subtotal, couponFee);
-        setCouponDiscount(Math.max(0, Number(quote.totalDiscountAmount) || 0));
-        setCoupon(quote.code || trimmed.toUpperCase());
+        const applied = quote.code || trimmed.toUpperCase();
+        setCouponQuote({
+          key: `${applied.toUpperCase()}|${subtotal}|${couponFee}`,
+          amount: Math.max(0, Number(quote.totalDiscountAmount) || 0),
+        });
+        // The one coupon slot: a new code replaces the old one, never adds to it
+        setCoupon(applied);
         return { ok: true };
       } catch (error) {
         return { ok: false, message: couponErrorMessage(error) };
+      } finally {
+        applyingCoupon.current = false;
       }
     },
-    [setCoupon, subtotal, couponFee],
+    [coupon, setCoupon, subtotal, couponFee],
   );
+
+  // One checkout attempt keeps one Idempotency-Key, so a retry after a timeout
+  // or a second tap cannot create a second order that spends the coupon again
+  const placingOrder = useRef(false);
+  const orderAttempt = useRef<{ fingerprint: string; key: string } | null>(null);
 
   const placeOrder = useCallback(
     async (paymentMethod: PaymentMethodId, proof?: File | null): Promise<Order | null> => {
       if (lines.length === 0) return null;
+      if (placingOrder.current) return null;
       if (lines.some((line) => products[line.productId]?.isAvailable === false)) {
         toast(t("في أصناف في السلة مش متاحة في الفرع ده. احذفها أو اختار فرع تاني عشان تكمل."), "error");
         return null;
@@ -1758,13 +1787,25 @@ export function AppProvider({
           couponCode: coupon ?? null,
           ...(loyaltyEnabled && rewardRedemptionId ? { rewardRedemptionId } : {}),
         };
+        const fingerprint = JSON.stringify(payload);
+        if (orderAttempt.current?.fingerprint !== fingerprint) {
+          orderAttempt.current = { fingerprint, key: idempotencyKey() };
+        }
+        placingOrder.current = true;
         try {
-          const placed = await orderApi.place(payload, authFetch, idempotencyKey());
+          const placed = await orderApi.place(payload, authFetch, orderAttempt.current.key);
           serverId = placed?.orderNumber ? String(placed.orderNumber) : null;
+          orderAttempt.current = null;
         } catch (error) {
           // A rejected order must not empty the cart or pretend it was placed
+          // A definite 4xx refusal created no order, so the next try is a new attempt
+          if (error instanceof TenantApiError && error.status >= 400 && error.status < 500) {
+            orderAttempt.current = null;
+          }
           toast(t(placeOrderErrorMessage(error)), "error");
           return null;
+        } finally {
+          placingOrder.current = false;
         }
         // InstaPay/wallet orders need the receipt on the server
         if (serverId && proof) {
