@@ -54,6 +54,7 @@ import { loyaltyErrorMessage, loyaltyErrorKey } from "@/lib/loyalty";
 import { pendingReferralCode, captureReferralFromUrl, clearPendingReferral } from "@/lib/referral";
 import { couponApi, couponErrorMessage, customerOrders, idempotencyKey, orderApi, uploadPaymentProof } from "@/lib/tenant-orders";
 import { localAccount, rememberLocalAccount } from "@/lib/local-accounts";
+import { detachBrowserPushSubscription } from "@/lib/web-push";
 import {
   createAuthFetch,
   createRefreshCoordinator,
@@ -170,6 +171,8 @@ type AppContextValue = {
   adoptLocalAccount: (phone: string) => void;
   // fetch for tenant endpoints: attaches the bearer token, refreshes once on a 401
   authFetch: AuthFetch;
+  // The current access token for channels authFetch cannot cover (the SignalR hub)
+  getAccessToken: () => Promise<string | null>;
   // Tenant identity and palette, or null while running on built-in defaults
   branding: RestaurantBranding | null;
   // Branches the pickup flow can choose between
@@ -1115,6 +1118,19 @@ export function AppProvider({
     [refreshNow, expireSession, tenantApiBaseUrl],
   );
 
+  // The hub needs the bare token (Bearer on /negotiate, query on the WebSocket)
+  const getAccessToken = useCallback(async (): Promise<string | null> => {
+    let current = grantRef.current;
+    if (!current || sessionNeedsRefresh(current)) {
+      try {
+        current = await refreshNow();
+      } catch {
+        return null;
+      }
+    }
+    return current?.accessToken ?? null;
+  }, [refreshNow]);
+
   // Customer addresses belong to the API, not to this device
   useEffect(() => {
     if (
@@ -1464,6 +1480,10 @@ export function AppProvider({
     // The local clear is unconditional and synchronous
     if (loggingOut.current) return;
     loggingOut.current = true;
+    // The push subscription dies before the token does: after this line the
+    // backend can no longer reach this browser, and the row is gone while the
+    // bearer token still authenticates the DELETE
+    void detachBrowserPushSubscription(authFetch).catch(() => undefined);
     if (authTransport() !== "demo") {
       void revokeSession().catch(() => undefined);
     }
@@ -1495,6 +1515,7 @@ export function AppProvider({
     setSelectedAddressId,
     setProfile,
     releaseLocalAccount,
+    authFetch,
   ]);
 
   const addAddress = useCallback(
@@ -1853,6 +1874,7 @@ export function AppProvider({
       customer,
       sessionStatus,
       authFetch,
+      getAccessToken,
       branding,
       branches: storeBranches,
       loginPromptOpen,
@@ -1912,6 +1934,7 @@ export function AppProvider({
       customer,
       sessionStatus,
       authFetch,
+      getAccessToken,
       branding,
       storeBranches,
       loginPromptOpen,

@@ -6,6 +6,7 @@ import { Bell, ClipboardList, Home, ShoppingCart, UserRound } from "lucide-react
 import { LogoMark } from "@/components/logo";
 import { LanguageToggle } from "@/components/language-toggle";
 import { useApp } from "@/components/providers";
+import { useNotifications } from "@/components/notifications-provider";
 import { brandingName } from "@/lib/branding";
 import { loginHref } from "@/lib/routes";
 
@@ -18,6 +19,7 @@ const links = [
 export function Navbar() {
   const pathname = usePathname();
   const { count, t, loggedIn, openLoginPrompt, branding, lang } = useApp();
+  const { unreadCount } = useNotifications();
   const storeName = brandingName(branding, lang);
   const cartActive = pathname === "/cart" || pathname.startsWith("/checkout");
 
@@ -73,6 +75,11 @@ export function Navbar() {
             className="motion-press relative grid size-12 place-items-center rounded-full bg-brand-soft text-brand transition-colors hover:bg-brand/15"
           >
             <Bell className="size-5" />
+            {unreadCount > 0 ? (
+              <span className="motion-badge-pop absolute -end-1 -top-1 grid min-w-5 place-items-center rounded-full bg-brand px-1 text-[11px] font-extrabold leading-5 text-white">
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </span>
+            ) : null}
           </Link>
           <Link
             href="/cart"

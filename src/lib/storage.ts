@@ -20,6 +20,8 @@ export const storageKeys = {
   accountPhone: "nawy-account-phone-v1",
   points: "nawy-points-v1",
   notifications: "nawy-notifications-v1",
+  // The tenant API's id for this browser's WebPush subscription, kept so logout can delete the row
+  pushSubscription: "nawy-push-subscription-v1",
 } as const;
 
 export function readStorage<T>(key: string, fallback: T): T {

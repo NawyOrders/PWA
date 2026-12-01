@@ -5,6 +5,7 @@ import "./globals.css";
 import { TenantProvider } from "@/components/tenant-provider";
 import { SiteChrome } from "@/components/site-chrome";
 import { ServiceWorkerRegister } from "@/components/service-worker-register";
+import { NotificationsProvider } from "@/components/notifications-provider";
 import { brandingFaviconUrl, iconMimeType } from "@/lib/branding";
 import { fetchTenantBranding } from "@/lib/tenant-branding";
 import { tenantApiBaseUrl, tenantSlugFromHost } from "@/lib/tenant";
@@ -94,7 +95,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body suppressHydrationWarning>
         <TenantProvider>
-          <SiteChrome>{children}</SiteChrome>
+          <NotificationsProvider>
+            <SiteChrome>{children}</SiteChrome>
+          </NotificationsProvider>
         </TenantProvider>
         <ServiceWorkerRegister />
       </body>

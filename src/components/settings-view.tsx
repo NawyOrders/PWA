@@ -18,6 +18,7 @@ import {
   type LucideProps,
 } from "lucide-react";
 import { useApp } from "@/components/providers";
+import { NotificationPreferences } from "@/components/notification-preferences";
 import { Breadcrumbs, MobilePageHeader } from "@/components/ui";
 import { useDialogFocus } from "@/hooks/use-dialog-focus";
 import { storageKeys } from "@/lib/storage";
@@ -161,6 +162,8 @@ export function SettingsView() {
               })}
             </div>
           </div>
+
+          <NotificationPreferences />
 
           <button
             type="button"

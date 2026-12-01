@@ -94,3 +94,60 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+// Web Push (W3C, VAPID): Tenant.Api encrypts with RFC 8291 aes128gcm and the
+// payload arrives already localized to the subscription's preferredLanguage.
+// Shape: { title, body, image, actionUrl, category, type, referenceType,
+// referenceId, metadataJson }
+self.addEventListener("push", (event) => {
+  if (!event.data) return;
+  let payload;
+  try {
+    payload = event.data.json();
+  } catch {
+    return;
+  }
+
+  // Order pushes replace each other on the lock screen instead of stacking
+  const isOrder = payload.referenceType === "Order" && payload.referenceId;
+  const tag = isOrder
+    ? `order_${payload.referenceId}`
+    : `${payload.type || "nawy"}_${Date.now()}`;
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title || "Nawy Orders", {
+      body: payload.body || "",
+      image: payload.image || undefined,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      tag,
+      renotify: true,
+      data: {
+        actionUrl: payload.actionUrl || "/",
+        category: payload.category,
+        type: payload.type,
+        referenceType: payload.referenceType,
+        referenceId: payload.referenceId,
+      },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.actionUrl) || "/";
+
+  event.waitUntil(
+    clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((windowClients) => {
+        for (const client of windowClients) {
+          if ("focus" in client) {
+            client.navigate(targetUrl);
+            return client.focus();
+          }
+        }
+        return clients.openWindow(targetUrl);
+      }),
+  );
+});
