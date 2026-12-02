@@ -20,10 +20,16 @@ export function ChatView() {
   const [messages, setMessages] = useState<ChatMessage[]>(chatSeed);
   const [draft, setDraft] = useState("");
   const [attachment, setAttachment] = useState<string | null>(null);
-  const [dayLabel] = useState(() => `${t("اليوم")} - ${formatTime(t)}`);
+  // Set after mount: the clock differs between server and browser
+  const [dayLabel, setDayLabel] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const replyIndex = useRef(0);
+
+  useEffect(() => {
+    setDayLabel(`${t("اليوم")} - ${formatTime(t)}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
