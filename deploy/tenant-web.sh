@@ -32,6 +32,11 @@ if [[ ! -f "$COMPOSE_FILE" ]]; then
   exit 1
 fi
 
+# Public VAPID key for web push: read it from .env.tenant-web so it is baked
+# into the browser bundle at build time. Empty when unset (push stays hidden).
+NEXT_PUBLIC_VAPID_PUBLIC_KEY="$(grep -E '^NEXT_PUBLIC_VAPID_PUBLIC_KEY=' .env.tenant-web | tail -1 | cut -d= -f2- | tr -d "\"'\r " || true)"
+export NEXT_PUBLIC_VAPID_PUBLIC_KEY
+
 previous_image="$(docker inspect "$CONTAINER" --format '{{.Config.Image}}' 2>/dev/null || true)"
 previous_tag=""
 if [[ -n "$previous_image" ]]; then
