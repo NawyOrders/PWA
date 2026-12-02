@@ -10,7 +10,9 @@ import { notificationsApi } from "@/lib/tenant-notifications";
 export const VAPID_PUBLIC_KEY_ENV = "NEXT_PUBLIC_VAPID_PUBLIC_KEY";
 
 export function vapidPublicKey(): string {
-  return (process.env[VAPID_PUBLIC_KEY_ENV] ?? "").trim();
+  // Literal access so Next.js inlines the value into the browser bundle;
+  // a computed process.env[name] is undefined on the client.
+  return (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "").trim();
 }
 
 /** A deploy without a VAPID key cannot subscribe; the UI hides the CTA then. */
