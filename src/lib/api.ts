@@ -682,7 +682,15 @@ function unwrapVoid(body: unknown, status: number, retryAfterSeconds: number | n
 // A customer endpoint that needs the bearer token, unwrapped like every other payload
 export async function authorizedRequest<T>(
   path: string,
-  options: { token: string; method?: "GET" | "POST"; body?: unknown; retry?: boolean; timeoutMs?: number },
+  options: {
+    token: string;
+    method?: "GET" | "POST";
+    body?: unknown;
+    retry?: boolean;
+    timeoutMs?: number;
+    // local keeps the token on this origin, behind the app's own BFF
+    target?: "tenant" | "local";
+  },
 ): Promise<T> {
   const response = await rawRequest(path, {
     method: options.method,
@@ -690,6 +698,7 @@ export async function authorizedRequest<T>(
     token: options.token,
     retry: options.retry,
     timeoutMs: options.timeoutMs,
+    target: options.target,
   });
   return unwrap<T>(response.body, response.status, response.retryAfterSeconds);
 }

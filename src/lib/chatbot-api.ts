@@ -73,9 +73,16 @@ function replyFrom(data: unknown): ChatbotReply {
 }
 
 export const chatbotApi = {
-  /** The signed-in customer's conversation so far. */
+  /**
+   * The signed-in customer's conversation so far. The call is same-origin: the
+   * BFF attaches the tenant host and forwards the bearer token, so the browser
+   * never needs CORS from the tenant API.
+   */
   history(token: string): Promise<ChatbotHistory> {
-    return authorizedRequest<unknown>("/api/v1/chatbot", { token }).then(historyFrom);
+    return authorizedRequest<unknown>("/api/chatbot", {
+      token,
+      target: "local",
+    }).then(historyFrom);
   },
 
   /**
@@ -83,11 +90,12 @@ export const chatbotApi = {
    * the message, so the caller decides when to try again.
    */
   send(token: string, message: string): Promise<ChatbotReply> {
-    return authorizedRequest<unknown>("/api/v1/chatbot/chat", {
+    return authorizedRequest<unknown>("/api/chatbot/chat", {
       token,
       method: "POST",
       body: { message: message.trim().slice(0, CHATBOT_MAX_MESSAGE_LENGTH) },
       retry: false,
+      target: "local",
     }).then(replyFrom);
   },
 };

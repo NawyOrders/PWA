@@ -7,6 +7,7 @@ import { chatbotApi, CHATBOT_ERROR_MESSAGES } from "@/lib/chatbot-api";
 const app = vi.hoisted(() => ({
   loggedIn: true,
   ready: true,
+  sessionStatus: "active" as "signed-out" | "active" | "refreshing" | "recovering",
   openLoginPrompt: vi.fn(),
   getAccessToken: vi.fn<() => Promise<string | null>>(async () => "access-token"),
   t: (text: string) => text,
@@ -49,6 +50,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   app.loggedIn = true;
   app.ready = true;
+  app.sessionStatus = "active";
   app.getAccessToken.mockResolvedValue("access-token");
   Element.prototype.scrollIntoView = vi.fn();
   historyMock.mockResolvedValue({ conversationId: null, messages: [] });
@@ -64,6 +66,34 @@ describe("ChatbotWidget sign-in gate", () => {
     expect(app.openLoginPrompt).toHaveBeenCalledTimes(1);
     expect(historyMock).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog", { name: "المساعد الذكي" })).not.toBeInTheDocument();
+  });
+
+  it("treats a leftover flag with no live session as signed out, and never calls the API", async () => {
+    // The stored flag says "signed in", but there is no grant behind it
+    app.loggedIn = true;
+    app.sessionStatus = "signed-out";
+    render(<ChatbotWidget />);
+
+    await openWidget();
+
+    expect(app.openLoginPrompt).toHaveBeenCalledTimes(1);
+    expect(historyMock).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog", { name: "المساعد الذكي" })).not.toBeInTheDocument();
+  });
+
+  it("does not send while the session is not active, and keeps the draft", async () => {
+    app.sessionStatus = "recovering";
+    render(<ChatbotWidget />);
+    const user = await openWidget();
+
+    const input = screen.getByRole("textbox", { name: "اكتب رسالتك..." });
+    await user.type(input, "hello");
+    await user.click(screen.getByRole("button", { name: "إرسال" }));
+
+    expect(sendMock).not.toHaveBeenCalled();
+    expect(historyMock).not.toHaveBeenCalled();
+    expect(app.openLoginPrompt).toHaveBeenCalled();
+    expect(input).toHaveValue("hello");
   });
 
   it("reports an expired session when no token is available", async () => {

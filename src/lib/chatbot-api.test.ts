@@ -83,7 +83,8 @@ describe("chatbotApi.history", () => {
     });
 
     const { url, init } = callAt(0);
-    expect(url).toBe(`${BASE}/api/v1/chatbot`);
+    // Same-origin BFF: the browser never calls the tenant host directly
+    expect(url).toBe("/api/chatbot");
     expect(init.method).toBe("GET");
     expect((init.headers as Record<string, string>).Authorization).toBe("Bearer access-token");
   });
@@ -117,7 +118,7 @@ describe("chatbotApi.send", () => {
     expect(reply.toolsUsed).toEqual(["order-status"]);
 
     const { url, init } = callAt(0);
-    expect(url).toBe(`${BASE}/api/v1/chatbot/chat`);
+    expect(url).toBe("/api/chatbot/chat");
     expect(init.method).toBe("POST");
     expect((init.headers as Record<string, string>).Authorization).toBe("Bearer access-token");
     expect(JSON.parse(String(init.body))).toEqual({ message: "فين طلبي؟" });

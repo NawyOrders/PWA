@@ -24,7 +24,10 @@ function nextTurnId(prefix: string): string {
 // Arabic-first floating assistant. The conversation lives in React state only,
 // never in storage or the service worker.
 export function ChatbotWidget() {
-  const { loggedIn, ready, openLoginPrompt, getAccessToken, t } = useApp();
+  const { loggedIn, ready, sessionStatus, openLoginPrompt, getAccessToken, t } =
+    useApp();
+  // Only a live grant can actually carry a bearer token to the API
+  const sessionActive = sessionStatus === "active";
   const [open, setOpen] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
@@ -36,9 +39,10 @@ export function ChatbotWidget() {
   const inputRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
-  // History loads once, on the first open of a signed-in session.
+  // History loads once, on the first open of a live session. A stale stored
+  // flag can say "signed in" with no grant behind it, so the grant decides.
   useEffect(() => {
-    if (!open || !loggedIn || historyLoaded.current) return;
+    if (!open || !loggedIn || !sessionActive || historyLoaded.current) return;
     historyLoaded.current = true;
     let cancelled = false;
 
@@ -52,6 +56,7 @@ export function ChatbotWidget() {
         if (!cancelled) {
           setLoadingHistory(false);
           setErrorKey("انتهت الجلسة، سجّل الدخول تاني");
+          openLoginPrompt();
         }
         return;
       }
@@ -77,7 +82,14 @@ export function ChatbotWidget() {
     return () => {
       cancelled = true;
     };
-  }, [open, loggedIn, getAccessToken]);
+  }, [open, loggedIn, sessionActive, getAccessToken, openLoginPrompt]);
+
+  // Someone signing out must not hand their conversation to the next sign-in
+  useEffect(() => {
+    if (sessionStatus !== "signed-out") return;
+    historyLoaded.current = false;
+    setTurns([]);
+  }, [sessionStatus]);
 
   useEffect(() => {
     if (open) inputRef.current?.focus();
@@ -98,12 +110,15 @@ export function ChatbotWidget() {
 
   // A signed-out visitor is sent to the existing login prompt, never to the API.
   useEffect(() => {
-    if (open && ready && !loggedIn) setOpen(false);
-  }, [open, ready, loggedIn]);
+    if (open && ready && (!loggedIn || sessionStatus === "signed-out")) {
+      setOpen(false);
+    }
+  }, [open, ready, loggedIn, sessionStatus]);
 
   function toggle() {
     if (!ready) return;
-    if (!open && !loggedIn) {
+    // A flag without a session is a visitor who has to sign in again
+    if (!open && (!loggedIn || sessionStatus === "signed-out")) {
       openLoginPrompt();
       return;
     }
@@ -112,6 +127,14 @@ export function ChatbotWidget() {
 
   async function deliver(message: string, appendUser: boolean) {
     if (pending) return;
+    // No live grant means no bearer token: ask for sign-in instead of calling
+    // the API, so a stale stored flag cannot turn into a string of 401s.
+    if (!sessionActive) {
+      setErrorKey("انتهت الجلسة، سجّل الدخول تاني");
+      setRetryText(message);
+      openLoginPrompt();
+      return;
+    }
     setErrorKey(null);
     setRetryText(null);
     setPending(true);
@@ -152,6 +175,12 @@ export function ChatbotWidget() {
     event.preventDefault();
     const message = draft.trim();
     if (!message || pending) return;
+    // Keep the draft when there is nothing to send with, so it is not lost
+    if (!sessionActive) {
+      setErrorKey("انتهت الجلسة، سجّل الدخول تاني");
+      openLoginPrompt();
+      return;
+    }
     setDraft("");
     void deliver(message, true);
   }
