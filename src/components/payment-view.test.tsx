@@ -8,6 +8,12 @@ import { storageKeys } from "@/lib/storage";
 
 const router = vi.hoisted(() => ({ push: vi.fn() }));
 const writeText = vi.hoisted(() => vi.fn());
+const codes = vi.hoisted(() => ({ fetchPaymentMethodCodes: vi.fn() }));
+
+vi.mock("@/lib/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api")>()),
+  fetchPaymentMethodCodes: codes.fetchPaymentMethodCodes,
+}));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
@@ -49,6 +55,7 @@ function stubClipboard() {
 }
 
 beforeEach(() => {
+  codes.fetchPaymentMethodCodes.mockRejectedValue(new Error("offline"));
   writeText.mockResolvedValue(undefined);
 });
 
@@ -220,5 +227,19 @@ describe("PaymentView", () => {
     expect(
       await screen.findByText("انسخ الرقم يدوياً: 01010010010"),
     ).toBeInTheDocument();
+  });
+
+  it("hides payment methods the tenant does not offer and picks one that is offered", async () => {
+    codes.fetchPaymentMethodCodes.mockResolvedValue(["Cash", "MobileWallet"]);
+    renderApp(<PaymentView />);
+
+    expect(await screen.findByText("الدفع عند الاستلام")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByText("انستا باي")).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText("محفظة إلكترونية")).toBeInTheDocument();
+    expect(
+      screen.getByText("الدفع عند الاستلام").closest("button"),
+    ).toHaveAttribute("aria-pressed", "true");
   });
 });

@@ -824,6 +824,19 @@ export async function fetchDeliveryFeeQuote(options: {
   };
 }
 
+// Payment codes the tenant accepts (GET /api/v1/payment-methods).
+export async function fetchPaymentMethodCodes(): Promise<string[]> {
+  const response = await rawRequest("/api/v1/payment-methods");
+  const data = unwrap<{ paymentMethod?: string }[]>(
+    response.body,
+    response.status,
+    response.retryAfterSeconds,
+  );
+  return Array.isArray(data)
+    ? data.map((item) => item?.paymentMethod).filter((code): code is string => typeof code === "string")
+    : [];
+}
+
 // Step 1
 export async function requestOtp(options: {
   phoneNumber: string;
