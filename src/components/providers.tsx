@@ -876,6 +876,14 @@ export function AppProvider({
   const loginPromptOpen = loginPromptNext !== null;
   // Two ways in: the local demo flag, or a session issued by the tenant API
   const loggedIn = authFlag || customer !== null;
+
+  // A flag left behind by a demo-era build is not a live session: with no
+  // customer identity stored there is nobody to act as, so the flag is stale
+  // and the screens must offer sign-in instead of calling the API with no token.
+  useEffect(() => {
+    if (!ready || authTransport() !== "live" || !authFlag || customer) return;
+    setAuthFlag(false);
+  }, [ready, authFlag, customer, setAuthFlag]);
   // A pending retry deadline is what separates "waiting for a token" from // "there is no
   const sessionStatus: AppContextValue["sessionStatus"] = refreshing
     ? "refreshing"
@@ -1124,12 +1132,15 @@ export function AppProvider({
     if (!current || sessionNeedsRefresh(current)) {
       try {
         current = await refreshNow();
-      } catch {
+      } catch (error) {
+        // A refused refresh ends the session; a transient failure only costs
+        // this attempt, and the retry effects above keep it alive.
+        if (isFatalRefreshError(error)) expireSession();
         return null;
       }
     }
     return current?.accessToken ?? null;
-  }, [refreshNow]);
+  }, [refreshNow, expireSession]);
 
   // Customer addresses belong to the API, not to this device
   useEffect(() => {

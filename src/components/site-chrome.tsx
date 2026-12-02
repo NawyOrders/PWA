@@ -7,6 +7,7 @@ import { BottomNav } from "@/components/bottom-nav";
 import { CartBar } from "@/components/cart-bar";
 import { Footer } from "@/components/footer";
 import { LoginRequiredDialog } from "@/components/login-required-dialog";
+import { ChatbotWidget } from "@/components/chatbot-widget";
 import { useApp } from "@/components/providers";
 import { isProtectedPath, loginHref } from "@/lib/routes";
 
@@ -99,6 +100,9 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
       {/* The bar floats over the page edge on desktop, so give the footer room. */}
       {showCartBar ? <div aria-hidden className="hidden h-28 lg:block" /> : null}
       {hideBottomNav ? null : <BottomNav />}
+      {pathname === "/login" || pathname.startsWith("/offline") ? null : (
+        <ChatbotWidget />
+      )}
       {loginPromptOpen ? <LoginRequiredDialog onClose={closeLoginPrompt} /> : null}
     </>
   );

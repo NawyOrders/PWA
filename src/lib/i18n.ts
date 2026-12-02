@@ -1005,6 +1005,17 @@ const en: Record<string, string> = {
   "قسيمة التوصيل المجاني للتوصيل بس، وبرسوم توصيل": "Free delivery works on delivery orders with a delivery fee only",
   "الطلب لسه بيتنفذ، استنى لحظة": "Your request is still running, wait a moment",
   "حصلت مشكلة في النقاط، جرّب تاني": "Something went wrong with points, try again",
+  // floating assistant
+  "المساعد الذكي": "Assistant",
+  "ابعت رسالتك والمساعد هيرد عليك": "Send a message and the assistant will reply",
+  "فتح المساعد": "Open assistant",
+  "المساعد بيكتب…": "The assistant is typing…",
+  "المحادثة اتغيرت، جرب تبعت الرسالة تاني": "The conversation changed, try sending the message again",
+  "الرسالة مش مناسبة، جرب تكتبها بشكل تاني": "That message isn't accepted, try rewording it",
+  "خدمة المساعد مش متاحة دلوقتي، جرب تاني بعد شوية": "The assistant service is unavailable right now, try again shortly",
+  "المساعد مشغول دلوقتي، جرب تاني بعد شوية": "The assistant is busy right now, try again shortly",
+  "المساعد بياخد وقت طويل، جرب تاني": "The assistant is taking too long, try again",
+  "حصل مشكلة في المساعد، جرب تاني": "Something went wrong with the assistant, try again",
 };
 
 export function translate(lang: Lang, text: string, vars?: Vars) {
