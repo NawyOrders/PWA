@@ -15,7 +15,8 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { useApp } from "@/components/providers";
+import { apiPaymentMethod, useApp } from "@/components/providers";
+import { fetchPaymentMethodCodes } from "@/lib/api";
 import { CartSummary } from "@/components/cart-summary";
 import { CheckoutShell, Button } from "@/components/ui";
 import { useDialogFocus } from "@/hooks/use-dialog-focus";
@@ -58,6 +59,8 @@ export function PaymentView() {
   const router = useRouter();
   const { toast, t, fulfilment, clearCart, lines, placeOrder } = useApp();
   const [method, setMethod] = useState<MethodId>("instapay");
+  // Codes the tenant accepts; null until known, then the list is filtered to match.
+  const [allowedCodes, setAllowedCodes] = useState<string[] | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [error, setError] = useState("");
   const [showModal, setShowModal] = useState(false);
@@ -65,6 +68,30 @@ export function PaymentView() {
   const inputRef = useRef<HTMLInputElement>(null);
   const submittedRef = useRef(false);
   const dialogRef = useDialogFocus<HTMLDivElement>(showModal, () => setShowModal(false));
+
+  useEffect(() => {
+    let alive = true;
+    fetchPaymentMethodCodes()
+      .then((codes) => {
+        if (alive && codes.length > 0) setAllowedCodes(codes);
+      })
+      .catch(() => {
+        // Keep every method when the tenant list can't be read.
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const visibleMethods = allowedCodes
+    ? methods.filter((item) => allowedCodes.includes(apiPaymentMethod(item.id)))
+    : methods;
+  const activeMethod = visibleMethods.some((item) => item.id === method)
+    ? method
+    : (visibleMethods[0]?.id ?? method);
+  useEffect(() => {
+    if (activeMethod !== method) setMethod(activeMethod);
+  }, [activeMethod, method]);
 
   useEffect(() => {
     return () => {
@@ -160,7 +187,7 @@ export function PaymentView() {
               </div>
 
               <div className="motion-stagger mt-4 space-y-2.5">
-                {methods.map((item) => {
+                {visibleMethods.map((item) => {
                   const active = method === item.id;
                   return (
                     <button
