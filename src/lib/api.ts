@@ -466,6 +466,10 @@ type RequestOptions = {
   target?: "tenant" | "local";
   // Per-request tenant host resolved from the request, when the caller has one
   baseUrl?: string;
+  // Customer access token, sent as Authorization: Bearer
+  token?: string | null;
+  // A non-idempotent call must not be replayed by the cold-start retry
+  retry?: boolean;
 };
 
 type RawResponse = {
@@ -488,7 +492,7 @@ async function rawRequest(path: string, options: RequestOptions = {}): Promise<R
     return await requestOnce(path, options, budgetMs);
   } catch (error) {
     const left = deadline - Date.now();
-    if (options.target !== "local" && left > 0 && isTenantResolutionError(error)) {
+    if (options.retry !== false && options.target !== "local" && left > 0 && isTenantResolutionError(error)) {
       return requestOnce(path, options, left);
     }
     throw error;
@@ -502,6 +506,7 @@ async function requestOnce(path: string, options: RequestOptions, timeoutMs: num
   const headers: Record<string, string> = { Accept: "application/json" };
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (options.etag) headers["If-None-Match"] = options.etag;
+  if (options.token) headers.Authorization = `Bearer ${options.token}`;
   // No X-Tenant-Id, ever: for anonymous login requests the tenant comes from // the
 
   let response: Response;
@@ -672,6 +677,21 @@ function unwrapVoid(body: unknown, status: number, retryAfterSeconds: number | n
   if (status === 204) return;
   const envelope = envelopeOf(body, status, retryAfterSeconds);
   if (envelope.isSuccess === false) throw errorFromEnvelope(envelope, status, retryAfterSeconds);
+}
+
+// A customer endpoint that needs the bearer token, unwrapped like every other payload
+export async function authorizedRequest<T>(
+  path: string,
+  options: { token: string; method?: "GET" | "POST"; body?: unknown; retry?: boolean; timeoutMs?: number },
+): Promise<T> {
+  const response = await rawRequest(path, {
+    method: options.method,
+    body: options.body,
+    token: options.token,
+    retry: options.retry,
+    timeoutMs: options.timeoutMs,
+  });
+  return unwrap<T>(response.body, response.status, response.retryAfterSeconds);
 }
 
 // Token expiry
