@@ -82,7 +82,6 @@ describe("tenant media base", () => {
 describe("bypassImageOptimizer", () => {
   it("sends a tenant-hosted photo straight to the browser", () => {
     // The tenant storage host is only known at runtime
-    expect(bypassImageOptimizer("https://www.themealdb.com/images/media/meals/a.jpg")).toBe(true);
     expect(bypassImageOptimizer("https://other-project.supabase.co/storage/v1/object/public/x/a.jpg")).toBe(true);
     expect(bypassImageOptimizer("https://cdn.example.com/photo.jpg")).toBe(true);
   });
@@ -90,6 +89,7 @@ describe("bypassImageOptimizer", () => {
   it("keeps the hosts next.config.ts allows on the optimiser", () => {
     expect(bypassImageOptimizer("https://images.unsplash.com/photo-1?w=600")).toBe(false);
     expect(bypassImageOptimizer("https://cxvrtmdsxfwhhmwnazos.supabase.co/storage/v1/object/public/nawy-orders/t/menu/items/a.jpg")).toBe(false);
+    expect(bypassImageOptimizer("https://www.themealdb.com/images/media/meals/a.jpg")).toBe(false);
   });
 
   it("keeps local assets optimised and ignores an empty source", () => {
