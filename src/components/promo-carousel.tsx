@@ -147,7 +147,18 @@ export function PromoCarousel({ branchId }: { branchId?: string }) {
     );
   };
 
-  if (slides.length === 0) return null;
+  if (slides.length === 0) {
+    // Hold the carousel's space while offers load so the page below does not jump.
+    if (!demoOnly && feed.loading) {
+      return (
+        <div aria-hidden="true">
+          <div className="aspect-[2.5/1] rounded-[22px] bg-peach sm:aspect-[3.4/1] lg:aspect-[4.75/1] lg:rounded-[26px]" />
+          <div className="mt-3 h-6" />
+        </div>
+      );
+    }
+    return null;
+  }
 
   return (
     <div>
@@ -267,10 +278,14 @@ export function PromoCarousel({ branchId }: { branchId?: string }) {
               aria-selected={dotIndex === index}
               aria-label={t("العرض {n}", { n: dotIndex + 1 })}
               onClick={() => setIndex(dotIndex)}
-              className={`h-1.5 rounded-full transition-all duration-300 ${
-                dotIndex === index ? "w-4 bg-brand" : "w-1.5 bg-[#d9ccc0] hover:w-2.5 hover:bg-brand/50"
-              }`}
-            />
+              className="group flex h-6 min-w-6 items-center justify-center"
+            >
+              <span
+                className={`block h-1.5 rounded-full transition-all duration-300 ${
+                  dotIndex === index ? "w-4 bg-brand" : "w-1.5 bg-[#d9ccc0] group-hover:w-2.5 group-hover:bg-brand/50"
+                }`}
+              />
+            </button>
           ))}
         </div>
       ) : null}
