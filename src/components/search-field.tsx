@@ -42,7 +42,7 @@ export function SearchField({
         type="submit"
         aria-label={t("بحث")}
         disabled={isPending}
-        className="absolute start-4 top-1/2 z-10 -translate-y-1/2 text-muted transition hover:text-brand disabled:cursor-wait"
+        className="absolute start-3 top-1/2 z-10 -translate-y-1/2 p-1 text-muted transition hover:text-brand disabled:cursor-wait"
       >
         <Search className="size-5" />
       </button>

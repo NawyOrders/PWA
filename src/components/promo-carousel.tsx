@@ -238,10 +238,14 @@ export function PromoCarousel() {
             aria-selected={dotIndex === activeIndex}
             aria-label={t("العرض {n}", { n: dotIndex + 1 })}
             onClick={() => setIndex(dotIndex)}
-            className={`h-1.5 rounded-full transition-all duration-300 ${
-              dotIndex === activeIndex ? "w-4 bg-brand" : "w-1.5 bg-line-soft hover:w-2.5 hover:bg-brand/50"
-            }`}
-          />
+            className="group flex h-6 min-w-6 items-center justify-center"
+          >
+            <span
+              className={`block h-1.5 rounded-full transition-all duration-300 ${
+                dotIndex === activeIndex ? "w-4 bg-brand" : "w-1.5 bg-line-soft group-hover:w-2.5 group-hover:bg-brand/50"
+              }`}
+            />
+          </button>
         ))}
       </div>
     </div>
