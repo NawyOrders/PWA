@@ -109,7 +109,7 @@ export function bypassImageOptimizer(src?: string | null): boolean {
 // Listing keys are not URLs
 export function menuImage(imageKey?: string | null, imageUrl?: string | null): string {
   if (imageUrl) {
-    try { return new URL(imageUrl, apiBaseUrl() || window.location.origin).toString(); } catch { return "/images/burger.webp"; }
+    try { return new URL(imageUrl, apiBaseUrl() || (typeof window !== "undefined" ? window.location.origin : "http://localhost")).toString(); } catch { return "/images/burger.webp"; }
   }
   if (imageKey && /^https?:\/\//i.test(imageKey)) return imageKey;
   if (imageKey) {

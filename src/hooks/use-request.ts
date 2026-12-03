@@ -1,11 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export type RequestState<T> = { data: T; loading: boolean; error: boolean };
-export function useRequest<T>(enabled: boolean, key: string, load: () => Promise<T>, initial: T): RequestState<T> {
-  const [state, setState] = useState<RequestState<T>>({ data: initial, loading: enabled, error: false });
+export type RequestSeed<T> = { key: string; data: T };
+export function useRequest<T>(enabled: boolean, key: string, load: () => Promise<T>, initial: T, seed?: RequestSeed<T> | null): RequestState<T> {
+  // Server-fetched data for the first render; it replaces the first client fetch when the key matches
+  const seeded = Boolean(seed) && seed!.key === key;
+  const skipFirst = useRef(seeded);
+  const [state, setState] = useState<RequestState<T>>(seeded ? { data: seed!.data, loading: false, error: false } : { data: initial, loading: enabled, error: false });
   useEffect(() => {
+    if (skipFirst.current) { skipFirst.current = false; return; }
     if (!enabled) { setState({ data: initial, loading: false, error: false }); return; }
     let cancelled = false;
     setState((current) => ({ ...current, loading: true, error: false }));
