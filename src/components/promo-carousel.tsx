@@ -9,7 +9,7 @@ import { authTransport } from "@/lib/api";
 import { formatPrice } from "@/lib/data";
 import type { Lang } from "@/lib/i18n";
 import { heroImage, heroIsMirrored } from "@/lib/media";
-import { menuImage } from "@/lib/tenant-menu";
+import { menuImage, bypassImageOptimizer } from "@/lib/tenant-menu";
 import { useOffers } from "@/hooks/use-tenant-offers";
 import type { DailyRecurringOffer, PromotionalOffer } from "@/lib/tenant-offers";
 
@@ -243,7 +243,7 @@ export function PromoCarousel({ branchId }: { branchId?: string }) {
                   fill
                   priority={slideIndex === 0}
                   sizes="(max-width: 1024px) 100vw, 900px"
-                  unoptimized={!item.image.startsWith("/")}
+                  unoptimized={item.image.startsWith("/") ? false : bypassImageOptimizer(item.image)}
                   className={`object-cover transition-transform duration-700 ${
                     isHero && heroIsMirrored(lang) ? "ltr:-scale-x-100" : ""
                   } ${slideIndex === index ? "motion-zoom" : ""}`}

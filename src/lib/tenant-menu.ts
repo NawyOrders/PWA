@@ -100,10 +100,11 @@ export const menuApi = {
     ),
 };
 
-// next/image only optimises hosts listed in images.remotePatterns
+// next/image only optimises hosts listed in images.remotePatterns.
+// themealdb is left out on purpose: the optimiser's server-side fetch of it fails intermittently (HTTP 500), so the browser loads those small stock photos directly.
 export function bypassImageOptimizer(src?: string | null): boolean {
   if (!src || !/^https?:\/\//i.test(src)) return false;
-  return !/^https?:\/\/(?:www\.)?(?:themealdb\.com|images\.unsplash\.com)\//i.test(src);
+  return !/^https?:\/\/(?:www\.)?(?:images\.unsplash\.com|cxvrtmdsxfwhhmwnazos\.supabase\.co\/storage\/v1\/object\/public)\//i.test(src);
 }
 
 // Listing keys are not URLs
