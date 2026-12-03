@@ -34,6 +34,8 @@ import {
 import { useApp } from "@/components/providers";
 import { apiConfigured } from "@/lib/api";
 import { menuImage, menuProduct, bypassImageOptimizer } from "@/lib/tenant-menu";
+import type { RequestSeed } from "@/hooks/use-request";
+import type { MenuCategory, MenuItemDto, PagedMenuItems } from "@/lib/tenant-menu";
 import {
   useMenuCategories,
   useMenuItem,
@@ -85,10 +87,16 @@ function PhoneMockup() {
   );
 }
 
-export function HomeView() {
+export type HomeSeed = {
+  categories: RequestSeed<MenuCategory[]> | null;
+  items: RequestSeed<PagedMenuItems> | null;
+  mostSold: RequestSeed<MenuItemDto[]> | null;
+};
+
+export function HomeView({ seed }: { seed?: HomeSeed | null }) {
   const { t, loggedIn, orders, toast, lang, selectedBranchId, branding, productById } = useApp();
   const branchId = branding?.branches?.some((branch) => branch.branchId === selectedBranchId) ? selectedBranchId : undefined;
-  const remoteCategories = useMenuCategories();
+  const remoteCategories = useMenuCategories(seed?.categories);
   const homeCategories = apiConfigured()
     ? remoteCategories.data.map((item) => ({
         id: item.id,
@@ -108,14 +116,14 @@ export function HomeView() {
   );
   const [showActiveOrder, setShowActiveOrder] = useState(true);
   const activeCategoryId = apiConfigured() && selectedCategory && homeCategories.some((category) => category.id === selectedCategory) ? selectedCategory : undefined;
-  const menuItems = useMenuItems({ categoryId: activeCategoryId, branchId });
+  const menuItems = useMenuItems({ categoryId: activeCategoryId, branchId }, seed?.items);
   const menu = apiConfigured()
     ? menuItems.data.items.map((item) => menuProduct(item, lang))
     : selectedCategory
       ? products.filter((product) => product.category === selectedCategory)
       : filterMenu(filter);
   const activeOrder = orders.find((order) => order.status === "preparing");
-  const mostSold = useMostSold(branchId);
+  const mostSold = useMostSold(branchId, 10, seed?.mostSold);
   // The most-sold endpoint returns no sizes
   const bestSellers = apiConfigured()
     ? mostSold.data.map((item) => productById(item.id) ?? menuProduct(item, lang))
