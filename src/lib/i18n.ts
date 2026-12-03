@@ -1007,6 +1007,11 @@ const en: Record<string, string> = {
   "حصلت مشكلة في النقاط، جرّب تاني": "Something went wrong with points, try again",
   // floating assistant
   "المساعد الذكي": "Assistant",
+  "سيرفو": "Servo",
+  "متصل الآن": "Online now",
+  "افتح المساعد سيرفو": "Open Servo assistant",
+  "مطعمنا": "our restaurant",
+  "أهلاً، أنا سيرفو، مساعدك في {name}": "Hi, I'm Servo, your assistant at {name}",
   "ابعت رسالتك والمساعد هيرد عليك": "Send a message and the assistant will reply",
   "فتح المساعد": "Open assistant",
   "المساعد بيكتب…": "The assistant is typing…",

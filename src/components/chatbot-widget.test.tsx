@@ -1,16 +1,25 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppError } from "@/lib/api";
 import { chatbotApi, CHATBOT_ERROR_MESSAGES } from "@/lib/chatbot-api";
+import { CHAT_HEAD_STORAGE_KEY } from "@/lib/chat-head-position";
 
 const app = vi.hoisted(() => ({
   loggedIn: true,
   ready: true,
   sessionStatus: "active" as "signed-out" | "active" | "refreshing" | "recovering",
+  branding: null as { nameAr?: string | null } | null,
+  dir: "rtl" as "rtl" | "ltr",
   openLoginPrompt: vi.fn(),
   getAccessToken: vi.fn<() => Promise<string | null>>(async () => "access-token"),
-  t: (text: string) => text,
+  t: (text: string, vars?: Record<string, string | number>) =>
+    vars
+      ? Object.entries(vars).reduce(
+          (out, [key, value]) => out.replaceAll(`{${key}}`, String(value)),
+          text,
+        )
+      : text,
 }));
 
 vi.mock("@/components/providers", () => ({
@@ -42,7 +51,7 @@ function deferred<T>() {
 
 async function openWidget() {
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "فتح المساعد" }));
+  await user.click(screen.getByRole("button", { name: "افتح المساعد سيرفو" }));
   return user;
 }
 
@@ -51,6 +60,8 @@ beforeEach(() => {
   app.loggedIn = true;
   app.ready = true;
   app.sessionStatus = "active";
+  app.branding = null;
+  app.dir = "rtl";
   app.getAccessToken.mockResolvedValue("access-token");
   Element.prototype.scrollIntoView = vi.fn();
   historyMock.mockResolvedValue({ conversationId: null, messages: [] });
@@ -106,6 +117,73 @@ describe("ChatbotWidget sign-in gate", () => {
       await screen.findByText("انتهت الجلسة، سجّل الدخول تاني"),
     ).toBeInTheDocument();
     expect(historyMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("ChatbotWidget chat head", () => {
+  it("opens the panel on a tap", async () => {
+    render(<ChatbotWidget />);
+
+    const user = await openWidget();
+
+    expect(await screen.findByRole("dialog", { name: "المساعد الذكي" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+  });
+
+  it("treats a 20px drag as a drag, not a tap, and saves the new edge", async () => {
+    localStorage.setItem(CHAT_HEAD_STORAGE_KEY, JSON.stringify({ edge: "start", y: 300 }));
+    render(<ChatbotWidget />);
+    const launcher = screen.getByRole("button", { name: "افتح المساعد سيرفو" });
+
+    fireEvent.pointerDown(launcher, { pointerId: 1, button: 0, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(launcher, { pointerId: 1, clientX: 20, clientY: 20 });
+    fireEvent.pointerUp(launcher, { pointerId: 1, clientX: 20, clientY: 20 });
+    // A release normally emits a click as well; it must not open the panel
+    fireEvent.click(launcher);
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    const saved = JSON.parse(localStorage.getItem(CHAT_HEAD_STORAGE_KEY) ?? "null") as {
+      edge: string;
+      y: number;
+    };
+    // 20px from the left is the "end" edge in RTL
+    expect(saved.edge).toBe("end");
+    expect(typeof saved.y).toBe("number");
+  });
+
+  it("closes on Escape and returns focus to the launcher", async () => {
+    render(<ChatbotWidget />);
+    const user = await openWidget();
+    const launcher = screen.getByRole("button", { name: "افتح المساعد سيرفو" });
+
+    expect(screen.getByRole("dialog", { name: "المساعد الذكي" })).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(launcher).toHaveFocus();
+  });
+
+  it("greets with the restaurant's Arabic name", async () => {
+    app.branding = { nameAr: "كرم الشام" };
+    render(<ChatbotWidget />);
+
+    await openWidget();
+
+    expect(
+      await screen.findByText("أهلاً، أنا سيرفو، مساعدك في كرم الشام"),
+    ).toBeInTheDocument();
+  });
+
+  it("falls back to مطعمنا when the restaurant has no Arabic name", async () => {
+    app.branding = null;
+    render(<ChatbotWidget />);
+
+    await openWidget();
+
+    expect(
+      await screen.findByText("أهلاً، أنا سيرفو، مساعدك في مطعمنا"),
+    ).toBeInTheDocument();
   });
 });
 
