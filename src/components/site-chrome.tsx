@@ -7,9 +7,15 @@ import { BottomNav } from "@/components/bottom-nav";
 import { CartBar } from "@/components/cart-bar";
 import { Footer } from "@/components/footer";
 import { LoginRequiredDialog } from "@/components/login-required-dialog";
-import { ChatbotWidget } from "@/components/chatbot-widget";
+import dynamic from "next/dynamic";
 import { useApp } from "@/components/providers";
 import { isProtectedPath, loginHref } from "@/lib/routes";
+
+// Floating assistant loads after the page is interactive
+const ChatbotWidget = dynamic(
+  () => import("@/components/chatbot-widget").then((m) => m.ChatbotWidget),
+  { ssr: false },
+);
 
 const noBottomNav = [
   "/login",

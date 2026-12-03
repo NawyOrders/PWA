@@ -65,7 +65,7 @@ function HomeProductCard({
 function PhoneMockup() {
   const { lang, t } = useApp();
   const isEnglish = lang === "en";
-  const mockup = isEnglish ? "/images/phonomockupen.PNG" : "/images/phonomockupar.PNG";
+  const mockup = isEnglish ? "/images/phonomockupen.webp" : "/images/phonomockupar.webp";
   const mockupDimensions = isEnglish
     ? { width: 728, height: 1356 }
     : { width: 740, height: 1360 };
