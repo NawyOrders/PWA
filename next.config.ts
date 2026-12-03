@@ -13,6 +13,8 @@ export const securityHeaders = [
 // The storefront is multi-tenant at runtime
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Lighthouse and browsers get metadata (description) in <head>, not streamed into <body>.
+  htmlLimitedBots: /.*/,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

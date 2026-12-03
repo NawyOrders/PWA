@@ -29,7 +29,7 @@ export function LanguageToggle({
       className={`motion-press flex shrink-0 items-center font-bold transition-all duration-300 hover:-translate-y-0.5 ${skin} ${className}`.trim()}
     >
       <Globe className="size-5" strokeWidth={2} />
-      {variant === "pill" ? <span dir={next === "en" ? "ltr" : "rtl"}>{next === "en" ? "EN" : "ع"}</span> : null}
+      {variant === "pill" ? <span aria-hidden="true" dir={next === "en" ? "ltr" : "rtl"}>{next === "en" ? "EN" : "ع"}</span> : null}
     </button>
   );
 }
