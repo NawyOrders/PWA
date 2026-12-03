@@ -3,13 +3,25 @@ import {
   AppError,
   TENANT_API_BASE_URL_ENV,
   TENANT_API_BASE_URL_SERVER_ENV,
+  authorizedRequest,
 } from "@/lib/api";
 import {
   CHATBOT_ERROR_MESSAGES,
+  CHAT_TIMEOUT_MS,
   chatbotApi,
   chatbotErrorMessageKey,
 } from "@/lib/chatbot-api";
 import { translate } from "@/lib/i18n";
+
+// Wrap the real helper so one test can read the options send() builds
+vi.mock(import("@/lib/api"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    // The spy keeps the real generic signature, so callers stay type-checked
+    authorizedRequest: vi.fn(actual.authorizedRequest) as unknown as typeof actual.authorizedRequest,
+  };
+});
 
 const BASE = "https://tenant.test";
 
@@ -38,9 +50,11 @@ function problemResponse(status: number, title: string) {
 }
 
 const fetchMock = vi.fn();
+const authorized = vi.mocked(authorizedRequest);
 
 beforeEach(() => {
   fetchMock.mockReset();
+  authorized.mockClear();
   vi.stubGlobal("fetch", fetchMock);
   vi.stubEnv(TENANT_API_BASE_URL_ENV, BASE);
   vi.stubEnv(TENANT_API_BASE_URL_SERVER_ENV, "");
@@ -122,6 +136,23 @@ describe("chatbotApi.send", () => {
     expect(init.method).toBe("POST");
     expect((init.headers as Record<string, string>).Authorization).toBe("Bearer access-token");
     expect(JSON.parse(String(init.body))).toEqual({ message: "فين طلبي؟" });
+  });
+
+  it("gives the model 60 seconds and never replays the call", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(
+        envelopeObj({ conversationId: "conv-1", messageId: "msg-2", reply: "ok" }),
+      ),
+    );
+
+    await chatbotApi.send("access-token", "hello");
+
+    expect(CHAT_TIMEOUT_MS).toBe(60_000);
+    expect(authorized).toHaveBeenCalledWith(
+      "/api/chatbot/chat",
+      expect.objectContaining({ timeoutMs: 60_000, retry: false }),
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("does not replay a failed send", async () => {

@@ -7,6 +7,9 @@ import { AppError, authorizedRequest } from "@/lib/api";
 /** The longest message this client will send; the API contract sets no limit. */
 export const CHATBOT_MAX_MESSAGE_LENGTH = 2000;
 
+/** The model and its tool calls need longer than a plain API call. */
+export const CHAT_TIMEOUT_MS = 60_000;
+
 export type ChatbotHistoryMessage = {
   role: string | null;
   content: string | null;
@@ -94,6 +97,7 @@ export const chatbotApi = {
       token,
       method: "POST",
       body: { message: message.trim().slice(0, CHATBOT_MAX_MESSAGE_LENGTH) },
+      timeoutMs: CHAT_TIMEOUT_MS,
       retry: false,
       target: "local",
     }).then(replyFrom);
