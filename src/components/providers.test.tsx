@@ -2260,6 +2260,7 @@ describe("checkout failure reasons", () => {
     expect(placeOrderErrorMessage(new TenantApiError(409, { "PlaceOrder.BranchClosed": "closed" }))).toContain("الفرع مقفل");
     expect(placeOrderErrorMessage(new TenantApiError(422, { AreaId: "required" }))).toContain("التوصيل مش متاح");
     expect(placeOrderErrorMessage(new TenantApiError(422, { "PlaceOrder.InvalidPaymentMethod": "invalid" }))).toContain("طريقة الدفع");
+    expect(placeOrderErrorMessage(new TenantApiError(400, { "$.items[0].menuItemId": "guid" }))).toContain("منيو المطعم");
     expect(placeOrderErrorMessage(new TenantApiError(401, {}))).toContain("سجّل دخولك");
     expect(placeOrderErrorMessage(new TenantApiError(500, {}))).toBe("تعذر إرسال الطلب، جرّب تاني");
     expect(placeOrderErrorMessage(new Error("network"))).toBe("تعذر إرسال الطلب، جرّب تاني");
