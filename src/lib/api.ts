@@ -824,17 +824,36 @@ export async function fetchDeliveryFeeQuote(options: {
   };
 }
 
-// Payment codes the tenant accepts (GET /api/v1/payment-methods).
-export async function fetchPaymentMethodCodes(): Promise<string[]> {
+export type StorefrontPaymentMethod = {
+  paymentMethod: string;
+  nameAr?: string | null;
+  nameEn?: string | null;
+  accountIdentifier?: string | null;
+  requiresVerificationProof?: boolean;
+  instructionsAr?: string | null;
+  instructionsEn?: string | null;
+};
+
+// Payment methods the tenant accepts (GET /api/v1/payment-methods).
+export async function fetchPaymentMethods(): Promise<StorefrontPaymentMethod[]> {
   const response = await rawRequest("/api/v1/payment-methods");
-  const data = unwrap<{ paymentMethod?: string }[]>(
+  const data = unwrap<StorefrontPaymentMethod[]>(
     response.body,
     response.status,
     response.retryAfterSeconds,
   );
   return Array.isArray(data)
-    ? data.map((item) => item?.paymentMethod).filter((code): code is string => typeof code === "string")
+    ? data.filter(
+        (item): item is StorefrontPaymentMethod =>
+          typeof item?.paymentMethod === "string",
+      )
     : [];
+}
+
+// Payment codes the tenant accepts (GET /api/v1/payment-methods).
+export async function fetchPaymentMethodCodes(): Promise<string[]> {
+  const methods = await fetchPaymentMethods();
+  return methods.map((item) => item.paymentMethod);
 }
 
 // Step 1

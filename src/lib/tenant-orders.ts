@@ -10,6 +10,7 @@ export type PlaceOrderLine = {
   menuItemId: string;
   itemSizeId: string | null;
   quantity: number;
+  addOnIds?: string[];
 };
 
 export type PlaceOrderPayload = {
@@ -17,11 +18,13 @@ export type PlaceOrderPayload = {
   /** 0 = delivery, 1 = pickup, matching the admin dashboard's mapping. */
   fulfilmentType: number;
   address: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   items: PlaceOrderLine[];
-  addOnIds: string[];
   customerNotes: string | null;
   paymentMethod: string;
   couponCode: string | null;
+  rewardRedemptionId?: string;
 };
 
 // POST /api/v1/orders, the tenant's own answer, including its totals
@@ -112,6 +115,7 @@ export function customerOrders(items: CustomerOrderDto[], lang: "ar" | "en"): Or
           : "Delivery";
     return {
       id,
+      orderId: item.orderId,
       status: isFinishedStatus(item.status) ? "delivered" : "preparing",
       title: cancelled ? (lang === "ar" ? `${label} · ملغي` : `${label} · Cancelled`) : label,
       date: formatOrderDate(item.createdAtUtc, lang),
@@ -120,6 +124,7 @@ export function customerOrders(items: CustomerOrderDto[], lang: "ar" | "en"): Or
       image: "/images/burger.webp",
       items: [],
       paymentMethod: paymentMethodOf(item.paymentMethod),
+      ...(typeof item.paymentStatus === "number" ? { paymentStatus: item.paymentStatus } : {}),
       fulfilment,
       branchId: item.branchId,
       createdAt: Number.isFinite(created) ? created : undefined,
@@ -191,7 +196,7 @@ export const orderApi = {
     ).then((page) => page.items ?? []),
   proofUploadUrl: (
     orderId: string,
-    body: { fileName: string; contentType: string; sizeBytes: number },
+    body: { fileName: string; contentType: string; sizeBytes: number; retryReason?: string },
     authFetch: AuthFetch,
   ) =>
     tenantRequest<ProofUploadTarget>(
@@ -203,32 +208,82 @@ export const orderApi = {
       },
       authFetch,
     ),
-  proofComplete: (orderId: string, objectKey: string, authFetch: AuthFetch) =>
+  // POST /api/v1/orders/{id}/payment-proof/complete requires an Idempotency-Key header
+  proofComplete: (
+    orderId: string,
+    objectKey: string,
+    authFetch: AuthFetch,
+    key: string = idempotencyKey(),
+    retryReason?: string,
+  ) =>
     tenantRequest<unknown>(
       `/api/v1/orders/${encodeURIComponent(orderId)}/payment-proof/complete`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ objectKey }),
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": key,
+        },
+        body: JSON.stringify(retryReason ? { objectKey, retryReason } : { objectKey }),
       },
       authFetch,
     ),
 };
 
-// Sends the receipt image to the order the customer just placed
+export function proofErrorMessage(error: unknown): string {
+  if (error instanceof Error) {
+    if (error.message === "proof:too-large") {
+      return "حجم الصورة أكبر من الحد المسموح، اختار صورة أصغر.";
+    }
+    if (error.message === "proof:order-not-found") {
+      return "تعذر العثور على الطلب، حدّث الصفحة وجرّب تاني";
+    }
+  }
+  if (error instanceof TenantApiError) {
+    if (error.status === 401) return "سجّل دخولك الأول قبل رفع الإثبات";
+    const keys = Object.keys(error.errors ?? {}).join(" ");
+    if (error.status === 422 && keys.includes("ContentType")) {
+      return "صيغة الصورة غير مدعومة، ارفع صورة JPG أو PNG أو WebP.";
+    }
+    if (error.status === 409) {
+      return "الطلب ده ما ينفعش يترفعله إثبات دفع دلوقتي";
+    }
+  }
+  return "تعذر رفع إثبات الدفع، جرّب تاني";
+}
+
+// Sends the receipt image to the order (resolves the UUID from my-orders when needed)
 export async function uploadPaymentProof(
   authFetch: AuthFetch,
   orderNumber: string,
   file: Blob,
   fileName: string,
   contentType: string,
+  options?: { orderId?: string; retryReason?: string },
 ): Promise<void> {
-  const mine = await orderApi.myOrders(authFetch, 10);
-  const row = mine.find((order) => order.orderNumber === orderNumber);
-  if (!row) throw new Error("proof:order-not-found");
+  let orderId = options?.orderId;
+  if (!orderId) {
+    let mine = await orderApi.myOrders(authFetch, 10);
+    let row = mine.find(
+      (order) => order.orderNumber === orderNumber || order.orderId === orderNumber,
+    );
+    if (!row && mine.length >= 10) {
+      mine = await orderApi.myOrders(authFetch, 50);
+      row = mine.find(
+        (order) => order.orderNumber === orderNumber || order.orderId === orderNumber,
+      );
+    }
+    if (!row) throw new Error("proof:order-not-found");
+    orderId = row.orderId;
+  }
   const target = await orderApi.proofUploadUrl(
-    row.orderId,
-    { fileName, contentType, sizeBytes: file.size },
+    orderId,
+    {
+      fileName,
+      contentType,
+      sizeBytes: file.size,
+      ...(options?.retryReason ? { retryReason: options.retryReason } : {}),
+    },
     authFetch,
   );
   if (!target.uploadUrl || !target.objectKey) throw new Error("proof:no-upload-url");
@@ -241,5 +296,11 @@ export async function uploadPaymentProof(
     body: file,
   });
   if (!upload.ok) throw new Error(`proof:upload-${upload.status}`);
-  await orderApi.proofComplete(row.orderId, target.objectKey, authFetch);
-};
+  await orderApi.proofComplete(
+    orderId,
+    target.objectKey,
+    authFetch,
+    idempotencyKey(),
+    options?.retryReason,
+  );
+}

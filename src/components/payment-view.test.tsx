@@ -242,4 +242,25 @@ describe("PaymentView", () => {
       screen.getByText("الدفع عند الاستلام").closest("button"),
     ).toHaveAttribute("aria-pressed", "true");
   });
+
+  it("shows a blocking loader and disables checkout actions while confirming the payment proof", async () => {
+    const user = userEvent.setup();
+    renderApp(<PaymentView />);
+
+    upload(new File(["proof"], "proof.png", { type: "image/png" }));
+    await user.click(screen.getByRole("button", { name: "تأكيد الطلب" }));
+
+    const dialog = await screen.findByRole("dialog", {
+      name: "تأكيد إيصال الدفع",
+    });
+    await user.click(within(dialog).getByRole("button", { name: "تأكيد" }));
+
+    expect(
+      screen.getByText("جاري تأكيد طلبك ورفع إثبات الدفع..."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "تأكيد الطلب", hidden: true }),
+    ).toBeDisabled();
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/"));
+  });
 });
