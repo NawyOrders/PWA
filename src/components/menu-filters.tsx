@@ -15,7 +15,9 @@ export function MenuFilters({
 }) {
   const { t } = useApp();
   return (
-    <div className={`hide-scrollbar flex items-center gap-2 overflow-x-auto ${className}`}>
+    <div
+      className={`hide-scrollbar flex items-center gap-2 overflow-x-auto ${className}`}
+    >
       {filters.map((filter) => {
         const active = filter === value;
         return (
