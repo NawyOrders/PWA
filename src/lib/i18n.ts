@@ -248,11 +248,20 @@ const en: Record<string, string> = {
   "بحد أقصى {amount} جنيه": "max {amount} EGP",
   "كسبت +{points} نقطة": "You earned +{points} points",
   "حذف الصنف": "Remove this item",
+<<<<<<< HEAD
   "جاري الاستبدال…": "Redeeming…",
   "سجّل دخولك لاستخدام نقاط الولاء": "Sign in to use your loyalty points",
   "رصيدك الحالي: {points} نقطة": "Your balance: {points} points",
   "الحد الأدنى للطلب {amount} جنيه": "Minimum order is {amount} EGP",
   "أضف الصنف المشمول للسلة أولاً": "Add the eligible item to your cart first",
+=======
+  "استخدم {points} نقطة لخصم {amount}": "Use {points} points for {amount} off",
+  "عندك {balance} نقطة، فاضل {missing} عشان تستخدمهم": "You have {balance} points, {missing} more to use them",
+  "سجّل دخولك عشان تستخدم نقاطك": "Sign in to use your points",
+  "ما ينفعش تستخدم نقاط مع كود خصم في نفس الطلب": "Points can't be used together with a promo code",
+  "جارٍ الاستبدال…": "Redeeming…",
+  "مقدرناش نستخدم النقاط، جرّب تاني": "Could not redeem your points, try again",
+>>>>>>> 5c579e064a8e3857f8d4b8ff13f6d881b4007c02
   "خصم الكوبون ({code})": "Coupon discount ({code})",
   "خصم نقاط الولاء ({points} نقطة)": "Loyalty points discount ({points} points)",
   "تم تطبيق كود {code} — خصم {amount} جنيه": "Code {code} applied: {amount} EGP off",
