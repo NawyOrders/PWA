@@ -136,7 +136,7 @@ export function ProfileView() {
             </div>
           </section>
 
-          <section className="motion-stagger card grid grid-cols-3 divide-x divide-line px-2 py-5 ltr:divide-x-reverse">
+          <section dir="ltr" className="motion-stagger card grid grid-cols-3 divide-x divide-line px-2 py-5">
             {stats.map((stat) => {
               const Icon = stat.icon;
               return (
