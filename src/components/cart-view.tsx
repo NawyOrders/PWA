@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { bypassImageOptimizer } from "@/lib/tenant-menu";
-import { AlertTriangle, MapPin, Minus, Plus } from "lucide-react";
+import { AlertTriangle, Minus, Plus } from "lucide-react";
 import { useApp } from "@/components/providers";
 import { CartSummary } from "@/components/cart-summary";
 import { CartDiscounts } from "@/components/cart-discounts";
@@ -98,31 +98,7 @@ function CartItem({ lineKey }: { lineKey: string }) {
 }
 
 export function CartView() {
-  const {
-    lines,
-    count,
-    t,
-    lang,
-    fulfilment: mode,
-    addresses,
-    selectedAddressId,
-    branches,
-    selectedBranchId,
-    orderNote,
-    setOrderNote,
-  } = useApp();
-
-  const selectedAddress = addresses.find((address) => address.id === selectedAddressId) ?? null;
-  const branch = branches.find((item) => item.id === selectedBranchId) ?? branches[0] ?? null;
-  const separator = lang === "ar" ? "، " : ", ";
-  const destination =
-    mode === "pickup"
-      ? branch
-        ? `${t(branch.name)}`
-        : t("اختار الفرع")
-      : selectedAddress
-        ? `${t(selectedAddress.area)}${separator}${t(selectedAddress.detail)}`
-        : t("اختار عنوان التوصيل");
+  const { lines, count, t, fulfilment: mode, orderNote, setOrderNote } = useApp();
 
   if (lines.length === 0) {
     return (
@@ -149,27 +125,6 @@ export function CartView() {
       mobileTitle="سلة الطلبات"
       main={
         <>
-          {/* Where it is going, and how to change it */}
-          <section className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft text-brand">
-                <MapPin className="size-5" strokeWidth={2} />
-              </span>
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold text-muted">
-                  {mode === "pickup" ? t("الاستلام من") : t("التوصيل إلى")}
-                </p>
-                <p className="truncate text-sm font-extrabold">{destination}</p>
-              </div>
-            </div>
-            <Link
-              href={mode === "pickup" ? "/checkout/branch" : "/checkout/delivery"}
-              className="shrink-0 pt-1 text-xs font-bold text-brand transition hover:text-brand-dark"
-            >
-              {t("تغيير")}
-            </Link>
-          </section>
-
           {/* How many, and the way back to the menu */}
           <section className="flex items-center justify-between gap-3">
             <h2 className="text-sm font-extrabold">{t("طلبك ({count} أصناف)", { count })}</h2>
@@ -189,7 +144,33 @@ export function CartView() {
 
           <CartDiscounts />
 
-          <div className="card p-4 motion-rise lg:p-5">
+          {/* Mobile: the summary and its CTA come straight after the discounts */}
+          <div className="lg:hidden">
+            <CartSummary
+              ctaLabel="المتابعة لإتمام الطلب"
+              ctaHref="/checkout/pickup"
+              delivery={mode === "delivery"}
+              showCoupon={false}
+              showLoyalty={false}
+              note="هتراجع بيانات التوصيل والدفع قبل تأكيد الطلب."
+            />
+          </div>
+
+        </>
+      }
+      aside={
+        <>
+        <div className="hidden lg:block">
+          <CartSummary
+            ctaLabel="المتابعة لإتمام الطلب"
+            ctaHref="/checkout/pickup"
+            delivery={mode === "delivery"}
+            showCoupon={false}
+            showLoyalty={false}
+            note="هتراجع بيانات التوصيل والدفع قبل تأكيد الطلب."
+          />
+        </div>
+        <div className="card p-4 motion-rise lg:p-5">
             <h2 className="flex items-center gap-2 text-sm font-extrabold">
               {t("ملاحظات على الطلب")}
               <span className="rounded-full bg-cream-100 px-2 py-0.5 text-[9px] font-semibold text-muted">
@@ -205,16 +186,6 @@ export function CartView() {
             />
           </div>
         </>
-      }
-      aside={
-        <CartSummary
-          ctaLabel="المتابعة لإتمام الطلب"
-          ctaHref="/checkout/pickup"
-          delivery={mode === "delivery"}
-          showCoupon={false}
-          showLoyalty={false}
-          note="هتراجع بيانات التوصيل والدفع قبل تأكيد الطلب."
-        />
       }
     />
   );
