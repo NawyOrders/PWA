@@ -182,6 +182,8 @@ type AppContextValue = {
   couponDiscount: number;
   // Validates the code on the server; message says why when it is refused
   applyCoupon: (code: string) => Promise<{ ok: true } | { ok: false; message: string }>;
+  // Takes the code off the order (the customer removed it, or the server refused it)
+  clearCoupon: () => void;
   /** Loyalty opt-in gate from branding; false hides every loyalty surface. */
   loyaltyEnabled: boolean;
   // The claimed voucher (redemption id, not reward id) sent with the order
@@ -1772,6 +1774,10 @@ export function AppProvider({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [coupon, subtotal, couponFee]);
 
+  const clearCoupon = useCallback(() => {
+    setCoupon(null);
+  }, [setCoupon]);
+
   const applyingCoupon = useRef(false);
   const applyCoupon = useCallback(
     async (code: string): Promise<{ ok: true } | { ok: false; message: string }> => {
@@ -2176,6 +2182,7 @@ export function AppProvider({
       coupon,
       couponDiscount,
       applyCoupon,
+      clearCoupon,
       loyaltyEnabled,
       rewardRedemptionId,
       setRewardRedemptionId,
@@ -2240,6 +2247,7 @@ export function AppProvider({
       coupon,
       couponDiscount,
       applyCoupon,
+      clearCoupon,
       loyaltyEnabled,
       rewardRedemptionId,
       setRewardRedemptionId,

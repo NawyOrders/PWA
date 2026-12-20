@@ -1,12 +1,16 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { bypassImageOptimizer } from "@/lib/tenant-menu";
-import { AlertTriangle, Trash2 } from "lucide-react";
+import { AlertTriangle, MapPin, Minus, Plus } from "lucide-react";
 import { useApp } from "@/components/providers";
 import { CartSummary } from "@/components/cart-summary";
-import { CheckoutShell, EmptyState, MobilePageHeader, Price, QtyStepper } from "@/components/ui";
+import { CartDiscounts } from "@/components/cart-discounts";
+import { CheckoutShell, EmptyState, MobilePageHeader } from "@/components/ui";
+import { formatPrice } from "@/lib/data";
 
+// One cart line: the picture, what it is, how many, and what it costs
 function CartItem({ lineKey }: { lineKey: string }) {
   const { lines, changeQty, removeLine, t, lang, productById } = useApp();
   const line = lines.find((item) => item.key === lineKey);
@@ -15,55 +19,115 @@ function CartItem({ lineKey }: { lineKey: string }) {
   if (!product) return null;
 
   return (
-    <article className="relative flex gap-3 rounded-[24px] bg-white p-3 shadow-soft transition duration-300 hover:shadow-pop lg:gap-4 lg:p-4">
-      <div className="relative size-24 shrink-0 overflow-hidden rounded-2xl bg-peach lg:size-32">
-        <Image src={product.image} unoptimized={bypassImageOptimizer(product.image)} alt={t(product.name)} fill sizes="128px" className="object-cover" />
+    <article className="flex items-center gap-3 rounded-[26px] bg-white p-3 shadow-soft transition duration-300 hover:shadow-pop lg:gap-4 lg:p-4">
+      <div className="relative size-24 shrink-0 overflow-hidden rounded-2xl bg-peach lg:size-28">
+        <Image
+          src={product.image}
+          unoptimized={bypassImageOptimizer(product.image)}
+          alt={t(product.name)}
+          fill
+          sizes="112px"
+          className="object-cover"
+        />
       </div>
-      <div className="flex min-w-0 flex-1 flex-col justify-center">
-        <h3 className="pe-12 text-base font-extrabold lg:text-lg">{t(product.name)}</h3>
-        <p className="mt-1 line-2 text-[11px] leading-5 text-muted">{t(product.description)}</p>
+
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <h3 className="truncate text-base font-extrabold lg:text-lg">{t(product.name)}</h3>
+        <p className="line-2 text-[11px] leading-5 text-muted">{t(product.description)}</p>
         {line.extras?.length ? (
-          <p className="mt-1 text-[10px] font-semibold text-brand">
+          <p className="text-[10px] font-semibold text-brand">
             {t("الإضافات: ")}
             {line.extras.map((extra) => t(extra)).join(lang === "ar" ? "، " : ", ")}
           </p>
         ) : null}
-        {line.note ? <p className="mt-1 text-[10px] text-muted">{t("ملاحظات: ")}{line.note}</p> : null}
+        {line.note ? (
+          <p className="text-[10px] text-muted">
+            {t("ملاحظات: ")}
+            {line.note}
+          </p>
+        ) : null}
         {product.isAvailable === false ? (
-          <p role="alert" className="mt-1 flex items-center gap-1 text-[11px] font-bold text-red-600">
+          <p role="alert" className="flex items-center gap-1 text-[11px] font-bold text-red-600">
             <AlertTriangle className="size-3.5" />
             {t("هذا الصنف غير متاح في الفرع المحدد")}
           </p>
         ) : null}
-        <div className="mt-2 flex items-center justify-between gap-2">
-          <Price value={line.price * line.qty} size="md" />
-          <QtyStepper
-            value={line.qty}
-            min={1}
-            onChange={(next) => changeQty(line.key, next - line.qty)}
-          />
+
+        <div className="mt-1 flex items-end justify-between gap-3">
+          {/* Quantity: dropping to zero removes the line and lands on the empty state */}
+          <div
+            className="inline-flex items-center gap-2 rounded-full bg-cream-50 p-1"
+            role="group"
+            aria-label={t("الكمية")}
+          >
+            <button
+              type="button"
+              aria-label={line.qty <= 1 ? t("حذف الصنف") : t("إنقاص الكمية")}
+              onClick={() =>
+                line.qty <= 1 ? removeLine(line.key) : changeQty(line.key, -1)
+              }
+              className="grid size-9 place-items-center rounded-full bg-white text-ink shadow-soft transition hover:bg-cream-100"
+            >
+              <Minus className="size-4" />
+            </button>
+            <span className="min-w-5 text-center text-base font-extrabold" aria-live="polite">
+              {line.qty}
+            </span>
+            <button
+              type="button"
+              aria-label={t("زيادة الكمية")}
+              onClick={() => changeQty(line.key, 1)}
+              className="grid size-9 place-items-center rounded-full bg-brand text-white shadow-[0_10px_20px_-12px_color-mix(in_srgb,var(--color-brand)_85%,transparent)] transition hover:bg-brand-dark"
+            >
+              <Plus className="size-4" strokeWidth={2.6} />
+            </button>
+          </div>
+
+          <div className="text-end">
+            <p className="text-[11px] font-semibold text-muted">
+              {formatPrice(line.price)} {t("جنيه")}
+            </p>
+            <p className="text-lg font-extrabold text-brand">
+              {formatPrice(line.price * line.qty)} {t("جنيه")}
+            </p>
+          </div>
         </div>
       </div>
-      <button
-        type="button"
-        onClick={() => removeLine(line.key)}
-        className="absolute end-3 top-3 flex items-center gap-1.5 text-[11px] font-semibold text-muted transition hover:text-brand"
-        aria-label={t("حذف {name}", { name: t(product.name) })}
-      >
-        <Trash2 className="size-3.5" />
-        {t("حذف")}
-      </button>
     </article>
   );
 }
 
 export function CartView() {
-  const { lines, count, t, fulfilment: mode, orderNote, setOrderNote } = useApp();
+  const {
+    lines,
+    count,
+    t,
+    lang,
+    fulfilment: mode,
+    addresses,
+    selectedAddressId,
+    branches,
+    selectedBranchId,
+    orderNote,
+    setOrderNote,
+  } = useApp();
+
+  const selectedAddress = addresses.find((address) => address.id === selectedAddressId) ?? null;
+  const branch = branches.find((item) => item.id === selectedBranchId) ?? branches[0] ?? null;
+  const separator = lang === "ar" ? "، " : ", ";
+  const destination =
+    mode === "pickup"
+      ? branch
+        ? `${t(branch.name)}`
+        : t("اختار الفرع")
+      : selectedAddress
+        ? `${t(selectedAddress.area)}${separator}${t(selectedAddress.detail)}`
+        : t("اختار عنوان التوصيل");
 
   if (lines.length === 0) {
     return (
       <div>
-        <MobilePageHeader title="السلة" />
+        <MobilePageHeader title="سلة الطلبات" />
         <div className="shell pb-7 lg:py-12">
           <EmptyState
             title="سلتك فاضية"
@@ -77,18 +141,45 @@ export function CartView() {
   return (
     <CheckoutShell
       activeStep={0}
-      title="سلتك فيها كل اللي بتحبه"
+      title="سلة الطلبات"
       subtitle="راجع طلبك، وعدّل الكمية قبل ما تكمل."
       backHref="/"
       backLabel="الرجوع للرئيسية"
       breadcrumb={[{ label: "الرئيسية", href: "/" }, { label: "السلة" }]}
-      mobileTitle="السلة"
+      mobileTitle="سلة الطلبات"
       main={
         <>
-          <div className="hidden items-center justify-between lg:flex">
-            <h2 className="text-lg font-extrabold">{t("الأصناف في السلة")}</h2>
-            <span className="text-[11px] text-muted">{count} {t("أصناف")}</span>
-          </div>
+          {/* Where it is going, and how to change it */}
+          <section className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft text-brand">
+                <MapPin className="size-5" strokeWidth={2} />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold text-muted">
+                  {mode === "pickup" ? t("الاستلام من") : t("التوصيل إلى")}
+                </p>
+                <p className="truncate text-sm font-extrabold">{destination}</p>
+              </div>
+            </div>
+            <Link
+              href={mode === "pickup" ? "/checkout/branch" : "/checkout/delivery"}
+              className="shrink-0 pt-1 text-xs font-bold text-brand transition hover:text-brand-dark"
+            >
+              {t("تغيير")}
+            </Link>
+          </section>
+
+          {/* How many, and the way back to the menu */}
+          <section className="flex items-center justify-between gap-3">
+            <h2 className="text-sm font-extrabold">{t("طلبك ({count} أصناف)", { count })}</h2>
+            <Link
+              href="/categories"
+              className="text-xs font-bold text-brand transition hover:text-brand-dark"
+            >
+              {t("أضف المزيد")} +
+            </Link>
+          </section>
 
           <div className="motion-stagger space-y-3">
             {lines.map((line) => (
@@ -96,10 +187,14 @@ export function CartView() {
             ))}
           </div>
 
+          <CartDiscounts />
+
           <div className="card p-4 motion-rise lg:p-5">
             <h2 className="flex items-center gap-2 text-sm font-extrabold">
               {t("ملاحظات على الطلب")}
-              <span className="rounded-full bg-cream-100 px-2 py-0.5 text-[9px] font-semibold text-muted">{t("اختياري")}</span>
+              <span className="rounded-full bg-cream-100 px-2 py-0.5 text-[9px] font-semibold text-muted">
+                {t("اختياري")}
+              </span>
             </h2>
             <textarea
               value={orderNote}
@@ -112,14 +207,14 @@ export function CartView() {
         </>
       }
       aside={
-        <>
-          <CartSummary
-            ctaLabel="المتابعة لإتمام الطلب"
-            ctaHref="/checkout/pickup"
-            delivery={mode === "delivery"}
-            note="هتراجع بيانات التوصيل والدفع قبل تأكيد الطلب."
-          />
-        </>
+        <CartSummary
+          ctaLabel="المتابعة لإتمام الطلب"
+          ctaHref="/checkout/pickup"
+          delivery={mode === "delivery"}
+          showCoupon={false}
+          showLoyalty={false}
+          note="هتراجع بيانات التوصيل والدفع قبل تأكيد الطلب."
+        />
       }
     />
   );
