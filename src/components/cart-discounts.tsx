@@ -1,29 +1,64 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Gift, Tag, X } from "lucide-react";
 import { useApp } from "@/components/providers";
 import { formatPrice } from "@/lib/data";
-import { loyaltyApi, localized, type Redemption } from "@/lib/loyalty";
+import {
+  loyaltyApi,
+  localized,
+  type LoyaltyDashboard,
+  type RedeemResult,
+  type Redemption,
+  type RewardCard,
+} from "@/lib/loyalty";
+import { idempotencyKey } from "@/lib/tenant-orders";
 
-// What a voucher takes off, in the customer's words
-function voucherValue(
-  voucher: Redemption,
-  t: (text: string, vars?: Record<string, string | number>) => string,
+type Translate = (text: string, vars?: Record<string, string | number>) => string;
+
+// What a discount is worth, in the customer's words
+function discountValueLabel(
+  source: { rewardType: string; discountValue: number | null; maxDiscountAmount: number | null },
+  t: Translate,
   lang: "ar" | "en",
+  titleAr: string | null,
+  titleEn: string | null,
 ): string {
-  if (voucher.rewardType === "FreeDeliveryVoucher") return t("توصيل مجاني");
-  if (voucher.rewardType === "PercentageDiscountVoucher") {
-    const percent = voucher.discountValue ?? 0;
-    return voucher.maxDiscountAmount
-      ? `${percent}% (${t("بحد أقصى {amount} جنيه", { amount: formatPrice(voucher.maxDiscountAmount) })})`
+  if (source.rewardType === "FreeDeliveryVoucher") return t("توصيل مجاني");
+  if (source.rewardType === "PercentageDiscountVoucher") {
+    const percent = source.discountValue ?? 0;
+    return source.maxDiscountAmount
+      ? `${percent}% (${t("بحد أقصى {amount} جنيه", { amount: formatPrice(source.maxDiscountAmount) })})`
       : `${percent}%`;
   }
-  if (voucher.rewardType === "FreeMenuItem") return localized(lang, voucher.titleAr, voucher.titleEn);
-  return `${formatPrice(voucher.discountValue ?? 0)} ${t("جنيه")}`;
+  if (source.rewardType === "FreeMenuItem") return localized(lang, titleAr, titleEn);
+  return `${formatPrice(source.discountValue ?? 0)} ${t("جنيه")}`;
 }
 
-// The cart's discount rows: promo code, the loyalty voucher, and what is applied
+// The reward the cart would exchange points for: the most valuable one the
+// customer can afford right now and that fits this cart
+function bestRewardFor(
+  dashboard: LoyaltyDashboard | null,
+  options: { balance: number; subtotal: number; couponApplied: boolean; stackingAllowed: boolean },
+): RewardCard | null {
+  if (!dashboard) return null;
+  if (options.couponApplied && !options.stackingAllowed) return null;
+  const affordable = (dashboard.rewards ?? []).filter(
+    (reward) =>
+      reward.rewardType !== "FreeMenuItem" &&
+      reward.pointsCost <= options.balance &&
+      !reward.isCustomerLimitReached &&
+      (!reward.minOrderSubTotal || options.subtotal >= reward.minOrderSubTotal),
+  );
+  if (affordable.length === 0) return null;
+  // Best value first: the biggest discount, then the fewest points
+  return [...affordable].sort((a, b) => {
+    const value = (b.discountValue ?? 0) - (a.discountValue ?? 0);
+    return value !== 0 ? value : a.pointsCost - b.pointsCost;
+  })[0];
+}
+
+// The cart's discount rows: promo code, points redemption, claimed vouchers
 export function CartDiscounts() {
   const {
     t,
@@ -43,15 +78,28 @@ export function CartDiscounts() {
   const [error, setError] = useState("");
   const [checking, setChecking] = useState(false);
   const [vouchers, setVouchers] = useState<Redemption[]>([]);
+  const [dashboard, setDashboard] = useState<LoyaltyDashboard | null>(null);
+  const [redeeming, setRedeeming] = useState(false);
+  const [redeemError, setRedeemError] = useState("");
 
   const active = loyaltyEnabled && loggedIn;
 
+  // The program's own numbers: balance, minimum, conversion, stacking rule
   useEffect(() => {
     if (!active) {
       setVouchers([]);
+      setDashboard(null);
       return;
     }
     let stale = false;
+    loyaltyApi
+      .dashboard(authFetch)
+      .then((data) => {
+        if (!stale) setDashboard(data);
+      })
+      .catch(() => {
+        if (!stale) setDashboard(null);
+      });
     loyaltyApi
       .redemptions(authFetch, "Available")
       .then((list) => {
@@ -65,12 +113,19 @@ export function CartDiscounts() {
     };
   }, [active, authFetch]);
 
-  // The cheapest voucher the cart can actually use right now
+  const balance = dashboard?.currentPointsBalance ?? 0;
+  const minPoints = dashboard?.minPointsToRedeem ?? 0;
+  const stackingAllowed = dashboard?.allowStackingWithCoupons !== false;
+  const blockedByCoupon = Boolean(coupon) && !stackingAllowed;
+
+  const redeemable = useMemo(
+    () => bestRewardFor(dashboard, { balance, subtotal, couponApplied: Boolean(coupon), stackingAllowed }),
+    [dashboard, balance, subtotal, coupon, stackingAllowed],
+  );
+
+  // Already-claimed vouchers the cart can use, cheapest first
   const usable = useMemo(
-    () =>
-      vouchers.filter(
-        (voucher) => !voucher.minOrderSubTotal || subtotal >= voucher.minOrderSubTotal,
-      ),
+    () => vouchers.filter((voucher) => !voucher.minOrderSubTotal || subtotal >= voucher.minOrderSubTotal),
     [vouchers, subtotal],
   );
   const selected = vouchers.find((voucher) => voucher.id === rewardRedemptionId) ?? null;
@@ -88,6 +143,25 @@ export function CartDiscounts() {
       setError(result.message);
     }
   };
+
+  // Exchange points now, then hand the new voucher to the quote
+  const redeemPoints = useCallback(async () => {
+    if (!redeemable || redeeming) return;
+    setRedeeming(true);
+    setRedeemError("");
+    try {
+      const result: RedeemResult = await loyaltyApi.redeem(authFetch, redeemable.id, idempotencyKey());
+      setRewardRedemptionId(result.redemption.id);
+      setVouchers((current) => [result.redemption, ...current]);
+      setDashboard((current) =>
+        current ? { ...current, currentPointsBalance: result.remainingPointsBalance } : current,
+      );
+    } catch {
+      setRedeemError(t("مقدرناش نستخدم النقاط، جرّب تاني"));
+    } finally {
+      setRedeeming(false);
+    }
+  }, [authFetch, redeemable, redeeming, setRewardRedemptionId, t]);
 
   return (
     <section className="space-y-3" aria-label={t("كود الخصم والقسائم")}>
@@ -122,7 +196,49 @@ export function CartDiscounts() {
         {error ? <p role="alert" className="mt-2 text-[11px] font-semibold text-brand">{t(error)}</p> : null}
       </div>
 
-      {/* Loyalty voucher: exchange points for a discount */}
+      {/* Points: exchange them here, from the program's own balance and rewards */}
+      {!loyaltyEnabled ? null : !loggedIn ? (
+        <p className="rounded-2xl bg-cream-50 px-4 py-3 text-[12px] font-semibold text-muted">
+          {t("سجّل دخولك عشان تستخدم نقاطك")}
+        </p>
+      ) : loyaltyEnabled && redeemable ? (
+        <div className="flex items-center justify-between gap-3 rounded-2xl bg-gold/15 px-4 py-3">
+          <p className="flex min-w-0 items-center gap-2 text-[12px] font-bold text-ink">
+            <Gift className="size-4 shrink-0 text-gold" />
+            <span className="truncate">
+              {t("استخدم {points} نقطة لخصم {amount}", {
+                points: redeemable.pointsCost,
+                amount: discountValueLabel(redeemable, t, lang, redeemable.titleAr, redeemable.titleEn),
+              })}
+            </span>
+          </p>
+          <button
+            type="button"
+            onClick={redeemPoints}
+            disabled={redeeming}
+            className="shrink-0 rounded-xl bg-gold px-4 py-2 text-[11px] font-extrabold text-cocoa transition hover:opacity-90 disabled:opacity-60"
+          >
+            {redeeming ? t("جارٍ الاستبدال…") : t("استخدام")}
+          </button>
+        </div>
+      ) : loyaltyEnabled && blockedByCoupon ? (
+        <p className="rounded-2xl bg-cream-50 px-4 py-3 text-[12px] font-semibold text-muted">
+          {t("ما ينفعش تستخدم نقاط مع كود خصم في نفس الطلب")}
+        </p>
+      ) : loyaltyEnabled && balance < minPoints ? (
+        <p className="rounded-2xl bg-cream-50 px-4 py-3 text-[12px] font-semibold text-muted">
+          {t("عندك {balance} نقطة، فاضل {missing} عشان تستخدمهم", {
+            balance,
+            missing: Math.max(0, minPoints - balance),
+          })}
+        </p>
+      ) : null}
+
+      {redeemError ? (
+        <p role="alert" className="text-[11px] font-semibold text-brand">{redeemError}</p>
+      ) : null}
+
+      {/* Vouchers already claimed from the loyalty page */}
       {suggested ? (
         <div className="flex items-center justify-between gap-3 rounded-2xl bg-gold/15 px-4 py-3">
           <p className="flex min-w-0 items-center gap-2 text-[12px] font-bold text-ink">
@@ -132,7 +248,13 @@ export function CartDiscounts() {
                 ? localized(lang, selected.titleAr, selected.titleEn)
                 : t("استبدل {points} نقطة لخصم ({amount})", {
                     points: suggested.pointsSpent,
-                    amount: voucherValue(suggested, t, lang),
+                    amount: discountValueLabel(
+                      suggested,
+                      t,
+                      lang,
+                      suggested.titleAr,
+                      suggested.titleEn,
+                    ),
                   })}
             </span>
           </p>
