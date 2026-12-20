@@ -29,7 +29,12 @@ let routes: (path: string, init?: RequestInit) => Response | Promise<Response>;
 const toast = vi.fn();
 beforeEach(() => {
   toast.mockClear();
-  routes = (path) => (path.startsWith("/api/v1/loyalty/dashboard") ? json(dashboard()) : json({}));
+  routes = (path) =>
+    path.startsWith("/api/v1/loyalty/dashboard")
+      ? json(dashboard())
+      : path.startsWith("/api/v1/loyalty/redemptions")
+        ? json([])
+        : json({ items: [], hasMore: false, nextCursor: null });
   Object.assign(ctx, {
     authFetch: vi.fn(async (path: string, init?: RequestInit) => routes(path, init)),
     loyaltyEnabled: true, ready: true, lang: "ar", t: (text: string, vars?: Record<string, string | number>) =>
@@ -50,7 +55,8 @@ describe("LoyaltyView", () => {
     render(<LoyaltyView />);
     expect(await screen.findByTestId("points-balance")).toHaveTextContent("250");
     expect(screen.getByText("NAWY8F2K")).toBeInTheDocument();
-    expect(ctx.authFetch).toHaveBeenCalledTimes(1);
+    const paths = (ctx.authFetch as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0] as string);
+    expect(paths.filter((path) => path.startsWith("/api/v1/loyalty/dashboard"))).toHaveLength(1);
   });
 
   it("honours the server's runtime disable even though branding said enabled", async () => {
@@ -82,11 +88,10 @@ describe("LoyaltyView", () => {
     };
     render(<LoyaltyView />);
     await screen.findByTestId("points-balance");
-    fireEvent.click(screen.getByRole("tab", { name: "المكافآت" }));
-    const button = await screen.findByRole("button", { name: "استبدل" });
+    const button = await screen.findByRole("button", { name: "استبدال الآن" });
     fireEvent.click(button);
     await waitFor(() => expect(toast).toHaveBeenCalledWith("الطلب لسه بيتنفذ، استنى لحظة", "error"));
-    fireEvent.click(await screen.findByRole("button", { name: "استبدل" }));
+    fireEvent.click(await screen.findByRole("button", { name: "استبدال الآن" }));
     await waitFor(() => expect(toast).toHaveBeenCalledWith("تم الاستبدال، القسيمة في قسائمي", "info"));
     expect(keys).toHaveLength(2);
     expect(keys[0]).toBe(keys[1]);
@@ -102,8 +107,7 @@ describe("LoyaltyView", () => {
     };
     render(<LoyaltyView />);
     await screen.findByTestId("points-balance");
-    fireEvent.click(screen.getByRole("tab", { name: "المكافآت" }));
-    const button = await screen.findByRole("button", { name: "استبدل" });
+    const button = await screen.findByRole("button", { name: "استبدال الآن" });
     fireEvent.click(button);
     fireEvent.click(button);
     expect(redeems).toBe(1);
@@ -117,9 +121,8 @@ describe("LoyaltyView", () => {
         : json({ items: [], hasMore: false, nextCursor: null });
     render(<LoyaltyView />);
     await screen.findByTestId("points-balance");
-    fireEvent.click(screen.getByRole("tab", { name: "المكافآت" }));
-    await waitFor(() => expect(screen.getAllByRole("button", { name: "استبدل" }).length).toBe(2));
-    for (const b of screen.getAllByRole("button", { name: "استبدل" })) expect(b).toBeDisabled();
+    await waitFor(() => expect(screen.getByRole("button", { name: "غير متاح بعد" })).toBeDisabled());
+    expect(screen.getByRole("button", { name: "وصلت للحد الأقصى" })).toBeDisabled();
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "60");
   });
 
@@ -130,43 +133,7 @@ describe("LoyaltyView", () => {
         : json({ items: [], hasMore: false, nextCursor: null });
     const { container } = render(<LoyaltyView />);
     await screen.findByTestId("points-balance");
-    fireEvent.click(screen.getByRole("tab", { name: "المكافآت" }));
     expect(await screen.findByText("<img src=x onerror=alert(1)>")).toBeInTheDocument();
     expect(container.querySelector("img")).toBeNull();
-  });
-
-  it("history: changing the filter restarts from page one and ignores a slow stale response", async () => {
-    const resolvers: Record<string, (r: Response) => void> = {};
-    const tx = (id: string, delta: number) => ({ id, direction: delta > 0 ? "Credit" : "Debit", type: "OrderEarned", pointsDelta: delta, balanceAfter: 10, titleAr: `عملية ${id}`, titleEn: id, orderNumber: null, createdAtUtc: "2026-11-01T00:00:00Z" });
-    routes = (path) => {
-      if (path.startsWith("/api/v1/loyalty/dashboard")) return json(dashboard());
-      if (path.includes("direction=ALL")) return new Promise<Response>((resolve) => { resolvers.ALL = resolve; });
-      if (path.includes("direction=Debit")) return json({ items: [tx("d1", -5)], hasMore: false, nextCursor: null });
-      return json({ items: [], hasMore: false, nextCursor: null });
-    };
-    render(<LoyaltyView />);
-    await screen.findByTestId("points-balance");
-    fireEvent.click(screen.getByRole("tab", { name: "السجل" }));
-    fireEvent.click(screen.getByRole("button", { name: "مستخدمة" }));
-    expect(await screen.findByText("عملية d1")).toBeInTheDocument();
-    await act(async () => { resolvers.ALL(json({ items: [tx("a1", 50)], hasMore: false, nextCursor: null })); });
-    expect(screen.queryByText("عملية a1")).toBeNull();
-    const calls = (ctx.authFetch as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0] as string);
-    expect(calls.some((p) => p.includes("direction=Debit") && !p.includes("cursor="))).toBe(true);
-  });
-
-  it("history: load more sends the server cursor", async () => {
-    const page = (id: string, more: boolean) => json({ items: [{ id, direction: "Credit", type: "OrderEarned", pointsDelta: 5, balanceAfter: 5, titleAr: `ع${id}`, titleEn: id, orderNumber: "12", createdAtUtc: "2026-11-01T00:00:00Z" }], hasMore: more, nextCursor: more ? "CUR1" : null });
-    routes = (path) => {
-      if (path.startsWith("/api/v1/loyalty/dashboard")) return json(dashboard());
-      return path.includes("cursor=CUR1") ? page("b", false) : page("a", true);
-    };
-    render(<LoyaltyView />);
-    await screen.findByTestId("points-balance");
-    fireEvent.click(screen.getByRole("tab", { name: "السجل" }));
-    await screen.findByText("عa");
-    fireEvent.click(screen.getByRole("button", { name: "عرض المزيد" }));
-    const list = await screen.findByText("عb");
-    expect(within(list.closest("ul") as HTMLElement).getByText("عa")).toBeInTheDocument();
   });
 });

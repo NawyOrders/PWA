@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, ClipboardList, Home, ShoppingCart, UserRound } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Bell, ClipboardList, Home, ShoppingCart, Star, UserRound } from "lucide-react";
 import { LogoMark } from "@/components/logo";
 import { LanguageToggle } from "@/components/language-toggle";
 import { useApp } from "@/components/providers";
 import { useNotifications } from "@/components/notifications-provider";
 import { brandingName } from "@/lib/branding";
 import { loginHref } from "@/lib/routes";
+import { loyaltyApi } from "@/lib/loyalty";
 
 const links = [
   { href: "/", label: "الرئيسية", icon: Home },
@@ -18,8 +20,29 @@ const links = [
 
 export function Navbar() {
   const pathname = usePathname();
-  const { count, t, loggedIn, openLoginPrompt, branding, lang } = useApp();
+  const { authFetch, count, t, loggedIn, openLoginPrompt, branding, lang, loyaltyEnabled } = useApp();
   const { unreadCount } = useNotifications();
+
+  // The live balance behind the points pill: only fetched when the program is on
+  const [points, setPoints] = useState<number | null>(null);
+  useEffect(() => {
+    if (!loyaltyEnabled || !loggedIn) {
+      setPoints(null);
+      return;
+    }
+    let stale = false;
+    loyaltyApi
+      .dashboard(authFetch)
+      .then((data) => {
+        if (!stale) setPoints(data.currentPointsBalance);
+      })
+      .catch(() => {
+        if (!stale) setPoints(null);
+      });
+    return () => {
+      stale = true;
+    };
+  }, [authFetch, loggedIn, loyaltyEnabled]);
   const storeName = brandingName(branding, lang);
   const cartActive = pathname === "/cart" || pathname.startsWith("/checkout");
 
@@ -69,6 +92,17 @@ export function Navbar() {
 
         <div className="flex shrink-0 items-center justify-end gap-2">
           <LanguageToggle />
+          {loyaltyEnabled && loggedIn && points !== null ? (
+            <Link
+              href="/loyalty"
+              aria-label={t("نقاطي والمكافآت")}
+              className="motion-press flex h-12 items-center gap-2 rounded-full bg-gold/15 px-4 text-sm font-extrabold text-cocoa transition-colors hover:bg-gold/25"
+            >
+              <Star className="size-4 fill-gold text-gold" strokeWidth={0} />
+              <span key={points} className="motion-badge-pop inline-block">{points}</span>
+              <span className="text-[11px] font-bold">{t("نقطة")}</span>
+            </Link>
+          ) : null}
           <Link
             href="/notifications"
             aria-label={t("الإشعارات")}

@@ -76,6 +76,10 @@ export type LoyaltyTransaction = {
   titleEn: string;
   orderNumber: string | null;
   createdAtUtc: string;
+  /** The tenant's own wall-clock stamp: render it as-is, never through Date. */
+  createdAtLocal?: string | null;
+  referenceType?: string | null;
+  referenceId?: string | null;
 };
 
 type TierInfo = { code: string; nameAr: string; nameEn: string; minLifetimePoints: number; multiplier: number };
@@ -98,6 +102,7 @@ export type LoyaltyDashboard = {
     nextTier: TierInfo | null;
     pointsNeededForNextTier: number;
     progressPercentage: number;
+    lifetimePointsEarned?: number;
   } | null;
   nextRewardProgress: {
     targetTitleAr: string | null;
@@ -115,6 +120,10 @@ export type LoyaltyDashboard = {
     currentStreakCount: number;
     currentBadgeNameAr: string | null;
     currentBadgeNameEn: string | null;
+    longestStreakCount?: number | null;
+    freezeShieldsCount?: number | null;
+    currentMultiplier?: number | null;
+    currentWindowDeadlineUtc?: string | null;
     nextMilestone: { requiredStreak: number; ordersRemaining: number; bonusPoints: number } | null;
   } | null;
   recentTransactions: LoyaltyTransaction[];

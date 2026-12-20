@@ -40,13 +40,12 @@ function savedVisit(favorites: string[], orders: unknown[], points: number) {
 }
 
 describe("ProfileView", () => {
-  it("shows the signed-in customer's own counts and balance", async () => {
+  it("shows the customer's own favourites and orders", async () => {
     savedVisit(["beef-burger"], [seedOrders[0]], 240);
 
     renderApp(<ProfileView />);
 
-    await waitFor(() => expect(statValue("النقاط")).toBe("240"));
-    expect(statValue("المفضلة")).toBe("1");
+    await waitFor(() => expect(statValue("المفضلة")).toBe("1"));
     expect(statValue("الطلبات")).toBe("1");
   });
 
@@ -57,6 +56,27 @@ describe("ProfileView", () => {
 
     await waitFor(() => expect(statValue("المفضلة")).toBe("0"));
     expect(statValue("الطلبات")).toBe("0");
-    expect(statValue("النقاط")).toBe("0");
+  });
+
+  it("dashes the points figure when the loyalty program is off, and never uses a local counter", async () => {
+    savedVisit([], [], 240);
+
+    renderApp(<ProfileView />);
+
+    await waitFor(() => expect(statValue("النقاط")).toBe("—"));
+    expect(screen.queryByRole("link", { name: /المكافآت والنقاط/ })).not.toBeInTheDocument();
+  });
+
+  it("gives the points and rewards tile its own door when the program is on", async () => {
+    savedVisit([], [], 0);
+    localStorage.setItem(
+      storageKeys.branding,
+      JSON.stringify({ etag: null, branding: { nameAr: "ناوي برجر", isLoyaltyEnabled: true } }),
+    );
+
+    renderApp(<ProfileView />);
+
+    const tile = await screen.findByRole("link", { name: /المكافآت والنقاط/ });
+    expect(tile).toHaveAttribute("href", "/loyalty");
   });
 });
