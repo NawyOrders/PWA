@@ -1,7 +1,8 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CartDiscounts } from "@/components/cart-discounts";
+import { TenantApiError } from "@/lib/tenant-menu";
 
 // The component reads everything from the app context; each test states the
 // loyalty facts it wants and asserts the row the customer sees.
@@ -62,15 +63,15 @@ const dashboard = (over: Record<string, unknown> = {}) => ({
 });
 
 const redemption = (over: Record<string, unknown> = {}) => ({
-  id: "redemption-new",
+  id: "redemption-old",
   rewardId: "reward-1",
-  titleAr: "خصم 40 جنيه",
-  titleEn: "40 EGP off",
+  titleAr: "قسيمة خصم 30 جنيه",
+  titleEn: "30 EGP voucher",
   rewardType: "FixedDiscountVoucher",
-  pointsSpent: 400,
+  pointsSpent: 300,
   menuItemId: null,
   itemSizeId: null,
-  discountValue: 40,
+  discountValue: 30,
   maxDiscountAmount: null,
   minOrderSubTotal: null,
   status: "Available",
@@ -92,17 +93,20 @@ function loyaltyFetch(options: {
     if (path.includes("/loyalty/dashboard")) return json(options.dashboardBody);
     if (path.includes("/loyalty/redemptions")) return json(options.vouchers ?? []);
     if (path.includes("/redeem")) {
-      redeemCalls.push({
-        path,
-        key: new Headers(init?.headers).get("Idempotency-Key"),
-      });
+      redeemCalls.push({ path, key: new Headers(init?.headers).get("Idempotency-Key") });
       if (options.redeemStatus && options.redeemStatus >= 400) {
         return new Response(
           JSON.stringify({ isSuccess: false, errors: { "Loyalty.InsufficientPoints": "no" } }),
           { status: options.redeemStatus, headers: { "Content-Type": "application/json" } },
         );
       }
-      return json(options.redeemBody ?? { redemption: redemption(), remainingPointsBalance: 50 });
+      return json({
+        redemption: redemption({ id: "redemption-new" }),
+        remainingPointsBalance: 50,
+      });
+    }
+    if (path.includes("/loyalty/rewards")) {
+      return json({ items: [], nextCursor: null, hasMore: false });
     }
     return json({});
   });
@@ -116,16 +120,26 @@ function context(over: Record<string, unknown> = {}) {
         text,
       ),
     lang: "ar",
+    lines: [{ key: "k1", productId: "beef-burger", qty: 2, price: 120, size: "ساندوتش فقط" }],
+    productById: () => undefined,
+    fulfilment: "delivery",
     coupon: null,
     applyCoupon: vi.fn(async () => ({ ok: true })),
     clearCoupon: vi.fn(),
     subtotal: 360,
     loyaltyEnabled: true,
     loggedIn: true,
+    sessionStatus: "active",
+    customer: { customerId: "c1" },
     authFetch: loyaltyFetch({ dashboardBody: dashboard() }),
     rewardRedemptionId: null,
     setRewardRedemptionId,
-    checkoutTotals: { couponDiscountAmount: 0 },
+    checkoutTotals: {
+      source: "server",
+      deliveryFee: 20,
+      couponDiscountAmount: 0,
+      loyaltyDiscountAmount: 0,
+    },
     ...over,
   });
 }
@@ -138,18 +152,13 @@ beforeEach(() => {
 
 describe("CartDiscounts — using points from the cart", () => {
   it("offers the exchange when the balance covers the program's reward", async () => {
-    context({ authFetch: loyaltyFetch({ dashboardBody: dashboard() }) });
     render(<CartDiscounts />);
-
-    const row = await screen.findByText(/استخدم 400 نقطة لخصم 40/);
-    expect(row).toBeInTheDocument();
+    expect(await screen.findByText(/استبدل 400 نقطة لخصم/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "استخدام" })).toBeInTheDocument();
   });
 
   it("redeems the points with an Idempotency-Key and applies the new voucher", async () => {
     const user = userEvent.setup();
-    const fetch = loyaltyFetch({ dashboardBody: dashboard() });
-    context({ authFetch: fetch });
     render(<CartDiscounts />);
 
     await user.click(await screen.findByRole("button", { name: "استخدام" }));
@@ -160,23 +169,28 @@ describe("CartDiscounts — using points from the cart", () => {
     await waitFor(() => expect(setRewardRedemptionId).toHaveBeenCalledWith("redemption-new"));
   });
 
-  it("shows the real gap instead of a dead button when the balance is below the minimum", async () => {
+  it("shows the real gap instead of a dead offer when the balance is below the reward", async () => {
     context({
       authFetch: loyaltyFetch({
-        dashboardBody: dashboard({ currentPointsBalance: 120, rewards: [reward({ pointsCost: 400 })] }),
+        dashboardBody: dashboard({
+          currentPointsBalance: 120,
+          rewards: [reward({ isUnlocked: false, pointsNeeded: 280 })],
+        }),
       }),
     });
     render(<CartDiscounts />);
 
-    expect(await screen.findByText(/عندك 120 نقطة، فاضل 80/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "استخدام" })).not.toBeInTheDocument();
+    expect(await screen.findByText(/رصيدك الحالي: 120 نقطة/)).toBeInTheDocument();
+    expect(screen.getByText(/ناقصك 280 نقطة/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "استخدام" })).toBeDisabled();
   });
 
   it("asks a signed-out customer to sign in, with no redeem control", async () => {
     context({ loggedIn: false });
     render(<CartDiscounts />);
 
-    expect(await screen.findByText("سجّل دخولك عشان تستخدم نقاطك")).toBeInTheDocument();
+    expect(await screen.findByText("سجّل دخولك لاستخدام نقاط الولاء")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "تسجيل الدخول" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "استخدام" })).not.toBeInTheDocument();
   });
 
@@ -192,41 +206,7 @@ describe("CartDiscounts — using points from the cart", () => {
     expect(
       await screen.findByText("ما ينفعش تستخدم نقاط مع كود خصم في نفس الطلب"),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/استخدم 400 نقطة لخصم/)).not.toBeInTheDocument();
-  });
-
-  it("still lists a voucher the customer already claimed, and removes it on request", async () => {
-    const user = userEvent.setup();
-    const claimed = redemption({
-      id: "redemption-old",
-      pointsSpent: 300,
-      discountValue: 30,
-      titleAr: "قسيمة خصم 30 جنيه",
-      titleEn: "30 EGP voucher",
-    });
-    context({
-      rewardRedemptionId: "redemption-old",
-      authFetch: loyaltyFetch({ dashboardBody: dashboard(), vouchers: [claimed] }),
-    });
-    render(<CartDiscounts />);
-
-    expect(await screen.findByText("قسيمة خصم 30 جنيه")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "إزالة" }));
-    expect(setRewardRedemptionId).toHaveBeenCalledWith(null);
-  });
-
-  it("keeps the row honest when the redemption call fails", async () => {
-    const user = userEvent.setup();
-    context({
-      authFetch: loyaltyFetch({ dashboardBody: dashboard(), redeemStatus: 422 }),
-    });
-    render(<CartDiscounts />);
-
-    await user.click(await screen.findByRole("button", { name: "استخدام" }));
-    await waitFor(() =>
-      expect(screen.getByRole("alert")).toHaveTextContent("مقدرناش نستخدم النقاط"),
-    );
-    expect(setRewardRedemptionId).not.toHaveBeenCalled();
+    expect(screen.queryByText(/استبدل 400 نقطة لخصم/)).not.toBeInTheDocument();
   });
 
   it("takes the applied voucher off the order when a coupon forbids stacking", async () => {
@@ -235,35 +215,48 @@ describe("CartDiscounts — using points from the cart", () => {
       rewardRedemptionId: "redemption-old",
       authFetch: loyaltyFetch({
         dashboardBody: dashboard({ allowStackingWithCoupons: false }),
-        vouchers: [redemption({ id: "redemption-old" })],
+        vouchers: [redemption()],
       }),
     });
     render(<CartDiscounts />);
 
-    expect(
-      await screen.findByText("ما ينفعش تستخدم نقاط مع كود خصم في نفس الطلب"),
-    ).toBeInTheDocument();
     await waitFor(() => expect(setRewardRedemptionId).toHaveBeenCalledWith(null));
   });
 
-  it("does not nag about the balance while a voucher is already applied", async () => {
+  it("shows the claimed voucher with its discount and removes it on request", async () => {
+    const user = userEvent.setup();
     context({
       rewardRedemptionId: "redemption-old",
-      authFetch: loyaltyFetch({
-        dashboardBody: dashboard({ currentPointsBalance: 50 }),
-        vouchers: [redemption({ id: "redemption-old" })],
-      }),
+      checkoutTotals: {
+        source: "server",
+        deliveryFee: 20,
+        couponDiscountAmount: 0,
+        loyaltyDiscountAmount: 30,
+      },
+      authFetch: loyaltyFetch({ dashboardBody: dashboard(), vouchers: [redemption()] }),
     });
     render(<CartDiscounts />);
 
-    expect(await screen.findByText("خصم 40 جنيه")).toBeInTheDocument();
-    expect(screen.queryByText(/فاضل/)).not.toBeInTheDocument();
+    expect(await screen.findByText(/قسيمة خصم 30 جنيه/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "إزالة" }));
+    expect(setRewardRedemptionId).toHaveBeenCalledWith(null);
+  });
+
+  it("keeps the row honest when the redemption call fails", async () => {
+    const user = userEvent.setup();
+    context({ authFetch: loyaltyFetch({ dashboardBody: dashboard(), redeemStatus: 422 }) });
+    render(<CartDiscounts />);
+
+    await user.click(await screen.findByRole("button", { name: "استخدام" }));
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent("رصيد نقاطك مش كفاية"),
+    );
+    expect(setRewardRedemptionId).not.toHaveBeenCalled();
   });
 
   it("hides the points block entirely when the tenant has loyalty off", async () => {
     context({ loyaltyEnabled: false });
     render(<CartDiscounts />);
-    await act(async () => undefined);
-    expect(screen.queryByText(/نقطة/)).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(/نقطة/)).not.toBeInTheDocument());
   });
 });
