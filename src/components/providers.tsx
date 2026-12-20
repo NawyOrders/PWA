@@ -52,7 +52,7 @@ import {
 import { menuApi, menuProduct, TenantApiError } from "@/lib/tenant-menu";
 import { loyaltyErrorMessage, loyaltyErrorKey } from "@/lib/loyalty";
 import { pendingReferralCode, captureReferralFromUrl, clearPendingReferral } from "@/lib/referral";
-import { couponApi, couponErrorMessage, customerOrders, idempotencyKey, orderApi, uploadPaymentProof } from "@/lib/tenant-orders";
+import { couponApi, couponErrorMessage, customerOrders, idempotencyKey, orderApi, proofErrorMessage, uploadPaymentProof } from "@/lib/tenant-orders";
 import { localAccount, rememberLocalAccount } from "@/lib/local-accounts";
 import { detachBrowserPushSubscription } from "@/lib/web-push";
 import {
@@ -189,6 +189,12 @@ type AppContextValue = {
   orders: Order[];
   /** Places the order on the tenant API when a customer is signed in. */
   placeOrder: (paymentMethod: PaymentMethodId, proof?: File | null) => Promise<Order | null>;
+  /** Uploads or re-uploads a payment proof image for an existing live order. */
+  submitOrderProof: (
+    order: Pick<Order, "id" | "orderId">,
+    file: File,
+    retryReason?: string,
+  ) => Promise<boolean>;
   fulfilment: "delivery" | "pickup";
   setFulfilment: (mode: "delivery" | "pickup") => void;
   // The delivery fee the cart shows
@@ -503,6 +509,9 @@ function decodeOrders(stored: unknown, fallback: Order[]): Order[] {
     return [
       {
         id: order.id.slice(0, 40),
+        ...(typeof order.orderId === "string" && SAFE_ID.test(order.orderId)
+          ? { orderId: order.orderId.slice(0, 64) }
+          : {}),
         status: order.status,
         title: order.title.slice(0, 120),
         date: limited(order.date, 120) ?? "",
@@ -519,6 +528,11 @@ function decodeOrders(stored: unknown, fallback: Order[]): Order[] {
           PAYMENT_METHODS.has(order.paymentMethod as PaymentMethodId)
             ? (order.paymentMethod as PaymentMethodId)
             : undefined,
+        ...(typeof order.paymentStatus === "number" &&
+        Number.isInteger(order.paymentStatus) &&
+        order.paymentStatus >= 0
+          ? { paymentStatus: order.paymentStatus }
+          : {}),
         fulfilment:
           order.fulfilment === "pickup" || order.fulfilment === "delivery"
             ? order.fulfilment
@@ -595,6 +609,9 @@ export function placeOrderErrorMessage(error: unknown): string {
     }
     if (keys.includes("Coupon")) {
       return couponErrorMessage(error);
+    }
+    if (error.status === 400 && keys.includes("menuItemId")) {
+      return "في أصناف في السلة مش تبع منيو المطعم الحالي، احذفها واختار من المنيو.";
     }
   }
   return "تعذر إرسال الطلب، جرّب تاني";
@@ -854,8 +871,13 @@ export function AppProvider({
   useEffect(() => {
     if (!apiConfigured()) return;
     let cancelled = false;
+    const liveBranchId = branding?.branches?.some(
+      (branch) => branch.branchId === selectedBranchId,
+    )
+      ? selectedBranchId
+      : undefined;
     menuApi
-      .items({ branchId: selectedBranchId, pageSize: 200 })
+      .items({ branchId: liveBranchId, pageSize: 100 })
       .then((page) => {
         if (cancelled) return;
         const map: Record<string, Product> = {};
@@ -871,7 +893,7 @@ export function AppProvider({
     return () => {
       cancelled = true;
     };
-  }, [lang, selectedBranchId]);
+  }, [branding, lang, selectedBranchId]);
 
   const loginPromptOpen = loginPromptNext !== null;
   // Two ways in: the local demo flag, or a session issued by the tenant API
@@ -1775,7 +1797,21 @@ export function AppProvider({
       );
       // A signed-in customer's order is placed on the tenant API
       let serverId: string | null = null;
+      let proofFailed = false;
       if (customer && authTransport() === "live") {
+        const uuid =
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        const tenantUsesUuids = Object.keys(liveProducts).some((id) =>
+          uuid.test(id),
+        );
+        if (tenantUsesUuids && lines.some((line) => !uuid.test(line.productId))) {
+          setLines((current) => current.filter((line) => uuid.test(line.productId)));
+          toast(
+            t("في أصناف في السلة مش تبع منيو المطعم الحالي، احذفها واختار من المنيو."),
+            "error",
+          );
+          return null;
+        }
         const apiMethod = apiPaymentMethod(paymentMethod);
         const payload = {
           // Delivery orders let the server pick the branch from the address // pin
@@ -1791,8 +1827,8 @@ export function AppProvider({
                 (size) => size.label === line.size,
               )?.id ?? null,
             quantity: line.qty,
+            addOnIds: [],
           })),
-          addOnIds: [],
           customerNotes: orderNote?.trim() ? orderNote.trim() : null,
           paymentMethod: apiMethod,
           couponCode: coupon ?? null,
@@ -1829,6 +1865,7 @@ export function AppProvider({
               proof.type || "image/jpeg",
             );
           } catch {
+            proofFailed = true;
             toast(
               t("الطلب اتبعت، بس إثبات الدفع مترفعش — ابعته من صفحة طلباتك"),
               "error",
@@ -1861,6 +1898,7 @@ export function AppProvider({
         eta: fulfilment === "delivery" ? "25 - 35 دقيقة" : "20 - 30 دقيقة",
         items,
         paymentMethod,
+        ...(serverId && proof ? { paymentStatus: proofFailed ? 1 : 2 } : {}),
         fulfilment,
         branchId: fulfilment === "pickup" ? branch.id : undefined,
         address: fulfilment === "pickup" ? t(branch.name) : deliveryAddress,
@@ -1883,16 +1921,54 @@ export function AppProvider({
       fulfilment,
       lang,
       lines,
+      liveProducts,
       orders,
       products,
       selectedAddressId,
       selectedBranchId,
+      setLines,
       setOrders,
       storeBranches,
       subtotal,
       t,
       toast,
     ],
+  );
+
+  const submitOrderProof = useCallback(
+    async (
+      order: Pick<Order, "id" | "orderId">,
+      file: File,
+      retryReason?: string,
+    ): Promise<boolean> => {
+      if (!customer || authTransport() !== "live") return false;
+      try {
+        await uploadPaymentProof(
+          authFetch,
+          order.id,
+          file,
+          file.name || "receipt.jpg",
+          file.type || "image/jpeg",
+          {
+            ...(order.orderId ? { orderId: order.orderId } : {}),
+            ...(retryReason ? { retryReason } : {}),
+          },
+        );
+        setOrders((current) =>
+          current.map((entry) =>
+            entry.id === order.id || (order.orderId && entry.orderId === order.orderId)
+              ? { ...entry, paymentStatus: 2 }
+              : entry,
+          ),
+        );
+        toast(t("تم رفع إثبات الدفع بنجاح"), "info");
+        return true;
+      } catch (error) {
+        toast(t(proofErrorMessage(error)), "error");
+        return false;
+      }
+    },
+    [authFetch, customer, setOrders, t, toast],
   );
 
   const value = useMemo<AppContextValue>(
@@ -1947,6 +2023,7 @@ export function AppProvider({
       updateDeliveryDetails,
       orders,
       placeOrder,
+      submitOrderProof,
       fulfilment,
       setFulfilment,
       deliveryFee: currentDeliveryFee,
@@ -2007,6 +2084,7 @@ export function AppProvider({
       updateDeliveryDetails,
       orders,
       placeOrder,
+      submitOrderProof,
       fulfilment,
       currentDeliveryFee,
       toast,

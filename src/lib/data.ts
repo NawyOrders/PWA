@@ -53,6 +53,7 @@ export type OrderItem = {
 
 export type Order = {
   id: string;
+  orderId?: string;
   status: "preparing" | "delivered";
   title: string;
   date: string;
@@ -62,6 +63,7 @@ export type Order = {
   eta?: string;
   items?: OrderItem[];
   paymentMethod?: PaymentMethodId;
+  paymentStatus?: number;
   fulfilment?: "delivery" | "pickup";
   branchId?: string;
   address?: string;
