@@ -131,6 +131,13 @@ export function CartDiscounts() {
   const selected = vouchers.find((voucher) => voucher.id === rewardRedemptionId) ?? null;
   const suggested = selected ?? usable[0] ?? null;
 
+  // A coupon that forbids stacking takes the applied voucher off the order, so the
+  // summary can never show both at once
+  useEffect(() => {
+    if (!active || !rewardRedemptionId || !coupon) return;
+    if (dashboard && dashboard.allowStackingWithCoupons === false) setRewardRedemptionId(null);
+  }, [active, coupon, dashboard, rewardRedemptionId, setRewardRedemptionId]);
+
   const applyCode = async () => {
     if (checking) return;
     setChecking(true);
@@ -225,7 +232,7 @@ export function CartDiscounts() {
         <p className="rounded-2xl bg-cream-50 px-4 py-3 text-[12px] font-semibold text-muted">
           {t("ما ينفعش تستخدم نقاط مع كود خصم في نفس الطلب")}
         </p>
-      ) : loyaltyEnabled && balance < minPoints ? (
+      ) : loyaltyEnabled && balance < minPoints && !selected ? (
         <p className="rounded-2xl bg-cream-50 px-4 py-3 text-[12px] font-semibold text-muted">
           {t("عندك {balance} نقطة، فاضل {missing} عشان تستخدمهم", {
             balance,

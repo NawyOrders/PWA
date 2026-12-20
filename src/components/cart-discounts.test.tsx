@@ -229,6 +229,37 @@ describe("CartDiscounts — using points from the cart", () => {
     expect(setRewardRedemptionId).not.toHaveBeenCalled();
   });
 
+  it("takes the applied voucher off the order when a coupon forbids stacking", async () => {
+    context({
+      coupon: "SAVE50",
+      rewardRedemptionId: "redemption-old",
+      authFetch: loyaltyFetch({
+        dashboardBody: dashboard({ allowStackingWithCoupons: false }),
+        vouchers: [redemption({ id: "redemption-old" })],
+      }),
+    });
+    render(<CartDiscounts />);
+
+    expect(
+      await screen.findByText("ما ينفعش تستخدم نقاط مع كود خصم في نفس الطلب"),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(setRewardRedemptionId).toHaveBeenCalledWith(null));
+  });
+
+  it("does not nag about the balance while a voucher is already applied", async () => {
+    context({
+      rewardRedemptionId: "redemption-old",
+      authFetch: loyaltyFetch({
+        dashboardBody: dashboard({ currentPointsBalance: 50 }),
+        vouchers: [redemption({ id: "redemption-old" })],
+      }),
+    });
+    render(<CartDiscounts />);
+
+    expect(await screen.findByText("خصم 40 جنيه")).toBeInTheDocument();
+    expect(screen.queryByText(/فاضل/)).not.toBeInTheDocument();
+  });
+
   it("hides the points block entirely when the tenant has loyalty off", async () => {
     context({ loyaltyEnabled: false });
     render(<CartDiscounts />);
