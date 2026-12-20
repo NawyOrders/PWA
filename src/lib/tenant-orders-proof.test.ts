@@ -1,23 +1,38 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { uploadPaymentProof } from "@/lib/tenant-orders";
+import { customerOrders, proofErrorMessage, uploadPaymentProof } from "@/lib/tenant-orders";
+import { TenantApiError } from "@/lib/tenant-menu";
+import type { CustomerOrderListItem } from "@/lib/orders-types";
 
-const MY_ORDERS = {
+const MY_ORDERS: { items: CustomerOrderListItem[] } = {
   items: [
     {
       orderId: "ord-1",
       orderNumber: "1001",
-      status: 1,
-      fulfilmentType: 1,
+      displayOrderNumber: "1001",
+      status: "Accepted",
+      fulfilmentType: "Pickup",
       branchId: "b",
       total: 0,
       deliveryFee: 0,
+      paymentMethod: "InstaPay",
+      paymentStatus: "AwaitingProof",
       createdAtUtc: "2026-11-28T00:00:00Z",
+      createdAtLocal: "2026-11-28T02:00:00",
+      leadItemTitleAr: null,
+      leadItemTitleEn: null,
+      leadImageUrl: null,
+      itemsSummaryAr: null,
+      itemsSummaryEn: null,
+      totalItemsQuantity: 0,
+      estimatedArrivalMinMinutes: null,
+      estimatedArrivalMaxMinutes: null,
+      isActiveOrder: true,
+      canTrack: true,
+      canReorder: false,
+      requiresPaymentProofAction: true,
+      paymentExpiresAtUtc: null,
     },
   ],
-  totalCount: 1,
-  page: 1,
-  pageSize: 10,
-  totalPages: 1,
 };
 
 function stubAuthFetch(routes: Record<string, (init?: RequestInit) => unknown>) {
@@ -33,7 +48,7 @@ afterEach(() => {
 });
 
 describe("uploadPaymentProof", () => {
-  it("resolves the order id, uploads the bytes and completes the proof", async () => {
+  it("resolves the order id, uploads the bytes and completes the proof with Idempotency-Key", async () => {
     const putCalls: Array<{ url: string; body: unknown; contentType: string | null }> = [];
     vi.stubGlobal(
       "fetch",
@@ -46,7 +61,7 @@ describe("uploadPaymentProof", () => {
         return new Response(null, { status: 200 });
       }),
     );
-    const completeBodies: string[] = [];
+    const completeCalls: Array<{ body: string; idempotencyKey: string | null }> = [];
     const authFetch = stubAuthFetch({
       "/api/v1/orders/my-orders?pageNumber=1&pageSize=10": () => MY_ORDERS,
       "/api/v1/orders/ord-1/payment-proof/upload-url": (init) => {
@@ -63,7 +78,10 @@ describe("uploadPaymentProof", () => {
         };
       },
       "/api/v1/orders/ord-1/payment-proof/complete": (init) => {
-        completeBodies.push(String(init?.body));
+        completeCalls.push({
+          body: String(init?.body),
+          idempotencyKey: new Headers(init?.headers).get("Idempotency-Key"),
+        });
         return {};
       },
     });
@@ -73,7 +91,48 @@ describe("uploadPaymentProof", () => {
     expect(putCalls).toHaveLength(1);
     expect(putCalls[0].url).toBe("https://uploads.example/abc.jpg?sig=1");
     expect(putCalls[0].contentType).toBe("image/jpeg");
-    expect(JSON.parse(completeBodies[0])).toEqual({ objectKey: "proofs/ord-1/abc.jpg" });
+    expect(JSON.parse(completeCalls[0].body)).toEqual({ objectKey: "proofs/ord-1/abc.jpg" });
+    expect(completeCalls[0].idempotencyKey).toBeTruthy();
+  });
+
+  it("uses a known orderId directly without re-querying my-orders and forwards retryReason", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 200 })));
+    const completeCalls: Array<{ body: string; idempotencyKey: string | null }> = [];
+    const authFetch = stubAuthFetch({
+      "/api/v1/orders/ord-uuid-9/payment-proof/upload-url": (init) => {
+        expect(JSON.parse(String(init?.body))).toMatchObject({
+          fileName: "receipt.png",
+          contentType: "image/png",
+          sizeBytes: 5,
+          retryReason: "Blurry screenshot",
+        });
+        return {
+          objectKey: "proofs/ord-uuid-9/xyz.png",
+          uploadUrl: "https://uploads.example/xyz.png?sig=2",
+          contentType: "image/png",
+          maximumSizeBytes: 5_000_000,
+        };
+      },
+      "/api/v1/orders/ord-uuid-9/payment-proof/complete": (init) => {
+        completeCalls.push({
+          body: String(init?.body),
+          idempotencyKey: new Headers(init?.headers).get("Idempotency-Key"),
+        });
+        return {};
+      },
+    });
+
+    await uploadPaymentProof(authFetch, "ORD-9", new Blob(["BYTES"]), "receipt.png", "image/png", {
+      orderId: "ord-uuid-9",
+      retryReason: "Blurry screenshot",
+    });
+
+    expect(authFetch).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(completeCalls[0].body)).toEqual({
+      objectKey: "proofs/ord-uuid-9/xyz.png",
+      retryReason: "Blurry screenshot",
+    });
+    expect(completeCalls[0].idempotencyKey).toBeTruthy();
   });
 
   it("rejects files above the server limit before uploading", async () => {
@@ -118,5 +177,41 @@ describe("uploadPaymentProof", () => {
     await expect(
       uploadPaymentProof(authFetch, "1001", new Blob(["BYTES"]), "receipt.jpg", "image/jpeg"),
     ).rejects.toThrow("proof:upload-403");
+  });
+
+  it("preserves orderId and paymentStatus in customerOrders mapping", () => {
+    const mapped = customerOrders(MY_ORDERS.items, "ar");
+    expect(mapped[0]).toMatchObject({
+      id: "1001",
+      orderId: "ord-1",
+      paymentMethod: "instapay",
+      paymentStatus: 1,
+      fulfilment: "pickup",
+      status: "preparing",
+    });
+  });
+
+  it("still reads the numeric enums a stale build used to send", () => {
+    const stale = {
+      ...MY_ORDERS.items[0],
+      status: 6,
+      fulfilmentType: 0,
+      paymentMethod: 2,
+      paymentStatus: 3,
+    } as unknown as CustomerOrderListItem;
+    const [mapped] = customerOrders([stale], "en");
+    expect(mapped).toMatchObject({
+      status: "delivered",
+      fulfilment: "delivery",
+      paymentMethod: "wallet",
+      paymentStatus: 3,
+    });
+  });
+
+  it("maps proof upload errors to Arabic messages", () => {
+    expect(proofErrorMessage(new Error("proof:too-large"))).toContain("حجم الصورة");
+    expect(proofErrorMessage(new TenantApiError(409, { "Payment.NotInSubmittableState": "no" }))).toContain("ما ينفعش");
+    expect(proofErrorMessage(new TenantApiError(422, { ContentType: "invalid" }))).toContain("صيغة الصورة");
+    expect(proofErrorMessage(new Error("unknown"))).toContain("تعذر رفع إثبات الدفع");
   });
 });

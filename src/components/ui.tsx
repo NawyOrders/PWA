@@ -460,7 +460,7 @@ export function CheckoutShell({
 }) {
   const { t } = useApp();
   return (
-    <div className="pb-10">
+    <div className="pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-10">
       <MobilePageHeader title={mobileTitle} backHref={backHref} />
       <div className="shell lg:pt-8">
         <div className="hidden items-center justify-between lg:flex">
