@@ -47,19 +47,21 @@ function RewardTile({ reward, onRedeem, busy }: { reward: RewardCard; onRedeem: 
   const locked = !reward.isUnlocked && !reward.isCustomerLimitReached;
   const capped = reward.isCustomerLimitReached;
   return (
-    <li className="card flex flex-col overflow-hidden">
-      <div className="relative aspect-[4/3] w-full bg-cream-100">
-        {image ? (
-          <Image src={image} alt="" fill sizes="(max-width: 1024px) 45vw, 220px" className="object-cover" unoptimized />
-        ) : (
-          <span className="grid h-full w-full place-items-center text-brand/50">
-            <Gift className="size-8" strokeWidth={1.6} />
+    <li className="card flex h-full flex-col overflow-hidden">
+      <div className="p-2 pb-0">
+        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[1rem] bg-cream-100">
+          {image ? (
+            <Image src={image} alt="" fill sizes="(max-width: 1024px) 45vw, 220px" className="object-cover" unoptimized />
+          ) : (
+            <span className="grid h-full w-full place-items-center text-brand/45">
+              <Gift className="size-8" strokeWidth={1.6} />
+            </span>
+          )}
+          <span className="absolute start-2 top-2 inline-flex items-center gap-1 rounded-full bg-cocoa/80 px-2 py-1 text-[10px] font-extrabold text-white">
+            <Star className="size-3 fill-gold text-gold" strokeWidth={0} />
+            {t("{points} نقطة", { points: reward.pointsCost })}
           </span>
-        )}
-        <span className="absolute start-2 top-2 inline-flex items-center gap-1 rounded-full bg-cocoa/80 px-2 py-1 text-[10px] font-extrabold text-white">
-          <Star className="size-3 fill-gold text-gold" strokeWidth={0} />
-          {t("{points} نقطة", { points: reward.pointsCost })}
-        </span>
+        </div>
       </div>
 
       <div className="flex flex-1 flex-col gap-1 p-3 text-start">
@@ -67,13 +69,18 @@ function RewardTile({ reward, onRedeem, busy }: { reward: RewardCard; onRedeem: 
         <p className="line-clamp-2 min-h-[2rem] text-[11px] leading-4 text-muted">
           {localized(lang, reward.descriptionAr, reward.descriptionEn) || t("مكافأة من برنامج النقاط")}
         </p>
-        {locked ? <p className="text-[10px] font-bold text-muted">{t("ناقصك {points} نقطة", { points: reward.pointsNeeded })}</p> : null}
-        {locked ? <ProgressBar percent={reward.progressPercentage} label={t("التقدم نحو المكافأة")} /> : null}
+        {/* The locked extras keep their slot when absent so every card in a row ends level */}
+        <p className={`text-[10px] font-bold text-muted ${locked ? "" : "invisible"}`}>
+          {t("ناقصك {points} نقطة", { points: reward.pointsNeeded })}
+        </p>
+        <div className={locked ? "" : "invisible"} aria-hidden={!locked}>
+          <ProgressBar percent={locked ? reward.progressPercentage : 0} label={t("التقدم نحو المكافأة")} />
+        </div>
         <button
           type="button"
           disabled={busy || locked || capped}
           onClick={() => onRedeem(reward)}
-          className={`mt-1.5 h-9 rounded-full text-[11px] font-extrabold transition ${
+          className={`mt-auto h-9 w-full rounded-full text-[11px] font-extrabold transition ${
             locked || capped
               ? "bg-cream-100 text-muted"
               : "motion-press bg-brand text-white hover:bg-brand-dark disabled:opacity-60"
