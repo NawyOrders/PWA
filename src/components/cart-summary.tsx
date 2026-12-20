@@ -32,16 +32,25 @@ export function CartSummary({
   children?: ReactNode;
   className?: string;
 }) {
-  const { lines, count, subtotal, t, coupon, couponDiscount, applyCoupon, orderNote, productById, deliveryFee: quotedFee } = useApp();
+  const {
+    lines,
+    count,
+    t,
+    coupon,
+    applyCoupon,
+    orderNote,
+    productById,
+    checkoutTotals,
+    quoteLoading,
+  } = useApp();
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   // A line the selected branch does not sell blocks the next step until the // customer
   const hasUnavailable = lines.some((line) => productById(line.productId)?.isAvailable === false);
   const ctaDisabled = ctaDisabledProp || hasUnavailable;
 
-  const discount = coupon ? couponDiscount : 0;
-  const fee = delivery && subtotal > 0 ? quotedFee : 0;
-  const total = Math.max(0, subtotal - discount + (fee ?? 0));
+  const fee = delivery ? checkoutTotals.deliveryFee : 0;
+  const total = checkoutTotals.total;
 
   const [checking, setChecking] = useState(false);
   const applyCode = async () => {
@@ -133,7 +142,7 @@ export function CartSummary({
         {error ? <p className="mt-1.5 text-[11px] font-semibold text-brand">{t(error)}</p> : null}
         {coupon ? (
           <p className="motion-fade mt-1.5 text-[11px] font-semibold text-success">
-            {t("تم تطبيق كود {code} — خصم {amount} جنيه", { code: coupon, amount: formatPrice(discount) })}
+            {t("تم تطبيق كود {code} — خصم {amount} جنيه", { code: coupon, amount: formatPrice(checkoutTotals.couponDiscountAmount) })}
           </p>
         ) : null}
       </div>
@@ -143,22 +152,36 @@ export function CartSummary({
       <dl className="mt-4 space-y-3 border-t border-line pt-4 text-sm">
         <div className="flex items-center justify-between">
           <dt className="text-muted">{t("المجموع الفرعي ({count} أصناف)", { count })}</dt>
-          <dd className="font-bold">{formatPrice(subtotal)} {t("جنيه")}</dd>
+          <dd className="font-bold">{formatPrice(checkoutTotals.originalSubTotal)} {t("جنيه")}</dd>
         </div>
+        {checkoutTotals.offerDiscountAmount > 0 ? (
+          <div className="flex items-center justify-between text-success">
+            <dt>{t("خصم العروض")}</dt>
+            <dd className="font-bold">- {formatPrice(checkoutTotals.offerDiscountAmount)} {t("جنيه")}</dd>
+          </div>
+        ) : null}
         <div className="flex items-center justify-between">
           <dt className="text-muted">{t("رسوم التوصيل")}</dt>
           <dd className="font-bold">
-            {delivery
-              ? fee !== null
-                ? `${formatPrice(fee)} ${t("جنيه")}`
-                : t("تُحدد حسب العنوان")
-              : t("استلام من الفرع")}
+            {delivery ? `${formatPrice(fee)} ${t("جنيه")}` : t("استلام من الفرع")}
           </dd>
         </div>
-        {discount > 0 ? (
+        {checkoutTotals.couponDiscountAmount > 0 ? (
           <div className="flex items-center justify-between text-success">
-            <dt>{t("الخصم ({code})", { code: coupon ?? "" })}</dt>
-            <dd className="font-bold">- {formatPrice(discount)} {t("جنيه")}</dd>
+            <dt>{t("خصم الكود ({code})", { code: checkoutTotals.appliedCoupon?.code ?? coupon ?? "" })}</dt>
+            <dd className="font-bold">- {formatPrice(checkoutTotals.couponDiscountAmount)} {t("جنيه")}</dd>
+          </div>
+        ) : null}
+        {checkoutTotals.loyaltyDiscountAmount > 0 ? (
+          <div className="flex items-center justify-between text-success">
+            <dt>{t("قسيمة النقاط")}</dt>
+            <dd className="font-bold">- {formatPrice(checkoutTotals.loyaltyDiscountAmount)} {t("جنيه")}</dd>
+          </div>
+        ) : null}
+        {checkoutTotals.vatAmount && checkoutTotals.vatAmount > 0 ? (
+          <div className="flex items-center justify-between">
+            <dt className="text-muted">{t("الضريبة")}</dt>
+            <dd className="font-bold">{formatPrice(checkoutTotals.vatAmount)} {t("جنيه")}</dd>
           </div>
         ) : null}
         <div className="flex items-center justify-between border-t border-line pt-3">
@@ -168,6 +191,28 @@ export function CartSummary({
           </dd>
         </div>
       </dl>
+
+      {checkoutTotals.source === "server" && checkoutTotals.totalSavingsAmount > 0 ? (
+        <p className="mt-2 text-[11px] font-bold text-success">
+          {t("وفّرت {amount} جنيه", { amount: formatPrice(checkoutTotals.totalSavingsAmount) })}
+        </p>
+      ) : null}
+      {checkoutTotals.source === "server" && checkoutTotals.estimatedLoyaltyPoints > 0 ? (
+        <p className="mt-1 text-[11px] font-bold text-brand">
+          {t("ستكسب +{points} نقطة", { points: checkoutTotals.estimatedLoyaltyPoints })}
+        </p>
+      ) : null}
+      {checkoutTotals.source === "server" && checkoutTotals.etaMinutes ? (
+        <p className="mt-1 text-[11px] text-muted">
+          {t("التوصيل المتوقع {min} - {max} دقيقة", {
+            min: checkoutTotals.etaMinutes.min,
+            max: checkoutTotals.etaMinutes.max,
+          })}
+        </p>
+      ) : null}
+      {quoteLoading && checkoutTotals.source === "server" ? (
+        <p className="mt-1 text-[11px] text-muted">{t("جاري تحديث الإجمالي…")}</p>
+      ) : null}
 
       {hasUnavailable ? (
         <p role="alert" className="mt-3 rounded-2xl bg-red-50 px-3 py-2 text-[11px] font-semibold leading-5 text-red-700">

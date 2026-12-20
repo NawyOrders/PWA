@@ -1,26 +1,38 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { customerOrders, proofErrorMessage, uploadPaymentProof } from "@/lib/tenant-orders";
 import { TenantApiError } from "@/lib/tenant-menu";
+import type { CustomerOrderListItem } from "@/lib/orders-types";
 
-const MY_ORDERS = {
+const MY_ORDERS: { items: CustomerOrderListItem[] } = {
   items: [
     {
       orderId: "ord-1",
       orderNumber: "1001",
-      status: 1,
-      fulfilmentType: 1,
+      displayOrderNumber: "1001",
+      status: "Accepted",
+      fulfilmentType: "Pickup",
       branchId: "b",
       total: 0,
       deliveryFee: 0,
-      paymentMethod: 1,
-      paymentStatus: 1,
+      paymentMethod: "InstaPay",
+      paymentStatus: "AwaitingProof",
       createdAtUtc: "2026-11-28T00:00:00Z",
+      createdAtLocal: "2026-11-28T02:00:00",
+      leadItemTitleAr: null,
+      leadItemTitleEn: null,
+      leadImageUrl: null,
+      itemsSummaryAr: null,
+      itemsSummaryEn: null,
+      totalItemsQuantity: 0,
+      estimatedArrivalMinMinutes: null,
+      estimatedArrivalMaxMinutes: null,
+      isActiveOrder: true,
+      canTrack: true,
+      canReorder: false,
+      requiresPaymentProofAction: true,
+      paymentExpiresAtUtc: null,
     },
   ],
-  totalCount: 1,
-  page: 1,
-  pageSize: 10,
-  totalPages: 1,
 };
 
 function stubAuthFetch(routes: Record<string, (init?: RequestInit) => unknown>) {
@@ -174,6 +186,25 @@ describe("uploadPaymentProof", () => {
       orderId: "ord-1",
       paymentMethod: "instapay",
       paymentStatus: 1,
+      fulfilment: "pickup",
+      status: "preparing",
+    });
+  });
+
+  it("still reads the numeric enums a stale build used to send", () => {
+    const stale = {
+      ...MY_ORDERS.items[0],
+      status: 6,
+      fulfilmentType: 0,
+      paymentMethod: 2,
+      paymentStatus: 3,
+    } as unknown as CustomerOrderListItem;
+    const [mapped] = customerOrders([stale], "en");
+    expect(mapped).toMatchObject({
+      status: "delivered",
+      fulfilment: "delivery",
+      paymentMethod: "wallet",
+      paymentStatus: 3,
     });
   });
 

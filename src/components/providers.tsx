@@ -52,7 +52,27 @@ import {
 import { menuApi, menuProduct, TenantApiError } from "@/lib/tenant-menu";
 import { loyaltyErrorMessage, loyaltyErrorKey } from "@/lib/loyalty";
 import { pendingReferralCode, captureReferralFromUrl, clearPendingReferral } from "@/lib/referral";
-import { couponApi, couponErrorMessage, customerOrders, idempotencyKey, orderApi, proofErrorMessage, uploadPaymentProof } from "@/lib/tenant-orders";
+import {
+  couponApi,
+  couponErrorMessage,
+  customerOrders,
+  idempotencyKey,
+  loyaltyErrorMessage as loyaltyDiscountMessage,
+  orderApi,
+  proofErrorMessage,
+  uploadPaymentProof,
+} from "@/lib/tenant-orders";
+import {
+  invalidDiscountKind,
+  paymentMethodFor,
+  type CheckoutAppliedCoupon,
+  type CheckoutAppliedLoyaltyReward,
+  type CheckoutAppliedOffer,
+  type PlaceOrderRequest,
+  type PreviewOrderRequest,
+  type PreviewOrderResponse,
+} from "@/lib/orders-types";
+import { useOrderQuote } from "@/hooks/use-order-quote";
 import { localAccount, rememberLocalAccount } from "@/lib/local-accounts";
 import { detachBrowserPushSubscription } from "@/lib/web-push";
 import {
@@ -119,6 +139,30 @@ export type DeliveryDetails = {
   name: string;
   phone: string;
   instructions: string;
+};
+
+/**
+ * What the cart and checkout screens render. `server` means every line came
+ * from POST /api/v1/orders/preview; `local` is the demo transport's own maths,
+ * which never runs against the live API.
+ */
+export type CheckoutTotals = {
+  source: "server" | "local";
+  originalSubTotal: number;
+  offerDiscountAmount: number;
+  couponDiscountAmount: number;
+  loyaltyDiscountAmount: number;
+  deliveryFee: number;
+  vatAmount: number | null;
+  discountAmount: number;
+  totalSavingsAmount: number;
+  total: number;
+  estimatedLoyaltyPoints: number;
+  etaMinutes: { min: number; max: number } | null;
+  currency: string | null;
+  appliedOffers: CheckoutAppliedOffer[];
+  appliedCoupon: CheckoutAppliedCoupon | null;
+  appliedLoyaltyReward: CheckoutAppliedLoyaltyReward | null;
 };
 
 type AppContextValue = {
@@ -199,6 +243,12 @@ type AppContextValue = {
   setFulfilment: (mode: "delivery" | "pickup") => void;
   // The delivery fee the cart shows
   deliveryFee: number | null;
+  /** The server's own waterfall for the current cart, once it has quoted it. */
+  checkoutQuote: PreviewOrderResponse | null;
+  /** A quote is in flight: keep the last totals on screen, do not show a skeleton. */
+  quoteLoading: boolean;
+  /** The totals the cart, checkout and order row all read. */
+  checkoutTotals: CheckoutTotals;
   toast: (message: string, kind?: ToastKind) => void;
   lang: Lang;
   dir: "rtl" | "ltr";
@@ -619,11 +669,8 @@ export function placeOrderErrorMessage(error: unknown): string {
 
 // The API's exact payment-method codes (GET /api/v1/payment-methods).
 export function apiPaymentMethod(paymentMethod: PaymentMethodId): string {
-  return paymentMethod === "cash"
-    ? "Cash"
-    : paymentMethod === "instapay"
-      ? "InstaPay"
-      : "MobileWallet";
+  // One mapping for the whole app: the same one POST /api/v1/orders sends
+  return paymentMethodFor(paymentMethod);
 }
 
 
@@ -1691,7 +1738,9 @@ export function AppProvider({
   // editing the cart cannot leave an old discount on a new total.
   const [couponQuote, setCouponQuote] = useState<{ key: string; amount: number } | null>(null);
   const couponKey = coupon ? `${coupon.toUpperCase()}|${subtotal}|${couponFee}` : "";
-  const couponDiscount = useMemo(() => {
+  // What POST /api/v1/coupons/validate said about the code, for the guest cart
+  // and for the field feedback while the full quote is still loading.
+  const validatedCouponDiscount = useMemo(() => {
     if (!coupon || !couponQuote || couponQuote.key !== couponKey) return 0;
     // One discount per order, never more than the order itself
     return Math.min(Math.max(0, couponQuote.amount), subtotal + couponFee);
@@ -1755,6 +1804,150 @@ export function AppProvider({
     [coupon, setCoupon, subtotal, couponFee],
   );
 
+  // The quote request. It needs a signed-in customer (the endpoint is
+  // CustomerOnly) and a place to deliver to or a branch to collect from; without
+  // either there is nothing the server could price.
+  const checkoutRequest = useMemo<PreviewOrderRequest | null>(() => {
+    if (!liveTransport || !customer || lines.length === 0) return null;
+    const items = lines.map((line) => ({
+      menuItemId: line.productId,
+      itemSizeId:
+        products[line.productId]?.sizes?.find((size) => size.label === line.size)?.id ?? null,
+      quantity: line.qty,
+      addOnIds: [] as string[],
+    }));
+    const discounts = {
+      couponCode: coupon ?? null,
+      rewardRedemptionId: loyaltyEnabled && rewardRedemptionId ? rewardRedemptionId : null,
+    };
+    if (fulfilment === "pickup") {
+      const branch =
+        storeBranches.find((item) => item.id === selectedBranchId) ?? storeBranches[0];
+      if (!branch) return null;
+      return {
+        fulfilmentType: "Pickup",
+        branchId: branch.id,
+        latitude: null,
+        longitude: null,
+        items,
+        ...discounts,
+      };
+    }
+    const address = addresses.find((item) => item.id === selectedAddressId) ?? null;
+    if (!address || typeof address.lat !== "number" || typeof address.lng !== "number") return null;
+    return {
+      fulfilmentType: "Delivery",
+      branchId: null,
+      latitude: address.lat,
+      longitude: address.lng,
+      items,
+      ...discounts,
+    };
+  }, [
+    addresses,
+    coupon,
+    customer,
+    fulfilment,
+    lines,
+    liveTransport,
+    loyaltyEnabled,
+    products,
+    rewardRedemptionId,
+    selectedAddressId,
+    selectedBranchId,
+    storeBranches,
+  ]);
+
+  // A quantity drop can push the cart under a coupon's minimum or take a
+  // voucher's target item away. The server names which one in a 422; the cart
+  // drops that discount and says why, then the quote runs again cleanly.
+  const handleQuoteRefused = useCallback(
+    (error: unknown) => {
+      if (!(error instanceof TenantApiError)) return;
+      const kind = invalidDiscountKind(error.status, error.errors);
+      if (kind === "coupon" && coupon) {
+        setCoupon(null);
+        toast(t(couponErrorMessage(error)), "info");
+        return;
+      }
+      if (kind === "loyalty" && rewardRedemptionId) {
+        setRewardRedemptionId(null);
+        toast(t(loyaltyDiscountMessage(error)), "info");
+      }
+    },
+    [coupon, rewardRedemptionId, setCoupon, setRewardRedemptionId, t, toast],
+  );
+
+  const { quote: checkoutQuote, loading: quoteLoading } = useOrderQuote({
+    enabled: checkoutRequest !== null,
+    request: checkoutRequest,
+    authFetch,
+    onRefused: handleQuoteRefused,
+  });
+
+  // Once the server has quoted the cart, its coupon line is the discount; the
+  // validated amount only covers the guest cart and the moment before the quote.
+  const couponDiscount = checkoutQuote
+    ? checkoutQuote.couponDiscountAmount
+    : validatedCouponDiscount;
+
+  const checkoutTotals = useMemo<CheckoutTotals>(() => {
+    if (checkoutQuote) {
+      return {
+        source: "server",
+        originalSubTotal: checkoutQuote.originalSubTotal,
+        offerDiscountAmount: checkoutQuote.offerDiscountAmount,
+        couponDiscountAmount: checkoutQuote.couponDiscountAmount,
+        loyaltyDiscountAmount: checkoutQuote.loyaltyDiscountAmount,
+        deliveryFee: checkoutQuote.deliveryFee,
+        vatAmount: checkoutQuote.vatAmount,
+        discountAmount: checkoutQuote.discountAmount,
+        totalSavingsAmount: checkoutQuote.totalSavingsAmount,
+        total: checkoutQuote.payableAmount,
+        estimatedLoyaltyPoints: checkoutQuote.estimatedLoyaltyPoints,
+        etaMinutes: checkoutQuote.estimatedArrival
+          ? {
+              min: checkoutQuote.estimatedArrival.minMinutes,
+              max: checkoutQuote.estimatedArrival.maxMinutes,
+            }
+          : null,
+        currency: checkoutQuote.currency,
+        appliedOffers: checkoutQuote.appliedOffers ?? [],
+        appliedCoupon: checkoutQuote.appliedCoupon ?? null,
+        appliedLoyaltyReward: checkoutQuote.appliedLoyaltyReward ?? null,
+      };
+    }
+    // The demo transport has no server to quote it: the seed catalogue's own
+    // arithmetic is the only total there is.
+    const discount = coupon ? validatedCouponDiscount : 0;
+    const fee = fulfilment === "delivery" && subtotal > 0 ? (currentDeliveryFee ?? 0) : 0;
+    return {
+      source: "local",
+      originalSubTotal: subtotal,
+      offerDiscountAmount: 0,
+      couponDiscountAmount: discount,
+      loyaltyDiscountAmount: 0,
+      deliveryFee: fee,
+      vatAmount: null,
+      discountAmount: discount,
+      totalSavingsAmount: discount,
+      total: Math.max(0, subtotal - discount + fee),
+      estimatedLoyaltyPoints: 0,
+      etaMinutes: null,
+      currency: null,
+      appliedOffers: [],
+      appliedCoupon: null,
+      appliedLoyaltyReward: null,
+    };
+  }, [
+    checkoutQuote,
+    coupon,
+    currentDeliveryFee,
+    fulfilment,
+    subtotal,
+    validatedCouponDiscount,
+  ]);
+
   // One checkout attempt keeps one Idempotency-Key, so a retry after a timeout
   // or a second tap cannot create a second order that spends the coupon again
   const placingOrder = useRef(false);
@@ -1788,8 +1981,6 @@ export function AppProvider({
       const deliveryAddress = address
         ? `${t(address.area)}${separator}${t(address.detail)}`
         : t(user.address);
-      const discount = coupon ? couponDiscount : 0;
-      const fee = fulfilment === "delivery" ? (currentDeliveryFee ?? 0) : 0;
       const latestId = orders.reduce(
         (max, order) =>
           /^\d+$/.test(order.id) ? Math.max(max, Number(order.id)) : max,
@@ -1812,11 +2003,10 @@ export function AppProvider({
           );
           return null;
         }
-        const apiMethod = apiPaymentMethod(paymentMethod);
-        const payload = {
+        const payload: PlaceOrderRequest = {
           // Delivery orders let the server pick the branch from the address // pin
           branchId: fulfilment === "pickup" ? (branch?.id ?? null) : null,
-          fulfilmentType: fulfilment === "pickup" ? 1 : 0,
+          fulfilmentType: fulfilment === "pickup" ? "Pickup" : "Delivery",
           address: fulfilment === "pickup" ? t(branch?.name ?? "") : deliveryAddress,
           latitude: fulfilment === "delivery" ? (address?.lat ?? null) : null,
           longitude: fulfilment === "delivery" ? (address?.lng ?? null) : null,
@@ -1830,7 +2020,7 @@ export function AppProvider({
             addOnIds: [],
           })),
           customerNotes: orderNote?.trim() ? orderNote.trim() : null,
-          paymentMethod: apiMethod,
+          paymentMethod: paymentMethodFor(paymentMethod),
           couponCode: coupon ?? null,
           ...(loyaltyEnabled && rewardRedemptionId ? { rewardRedemptionId } : {}),
         };
@@ -1893,7 +2083,7 @@ export function AppProvider({
         description: items
           .map((item) => `${item.qty} ${item.name}`)
           .join(" + "),
-        total: Math.max(0, subtotal - discount + fee),
+        total: checkoutTotals.total,
         image: products[items[0].productId]?.image ?? "/images/burger.webp",
         eta: fulfilment === "delivery" ? "25 - 35 دقيقة" : "20 - 30 دقيقة",
         items,
@@ -1911,6 +2101,7 @@ export function AppProvider({
     [
       addresses,
       authFetch,
+      checkoutTotals,
       coupon,
       couponDiscount,
       loyaltyEnabled,
@@ -2027,6 +2218,9 @@ export function AppProvider({
       fulfilment,
       setFulfilment,
       deliveryFee: currentDeliveryFee,
+      checkoutQuote,
+      quoteLoading,
+      checkoutTotals,
       toast,
       lang,
       dir,
@@ -2087,6 +2281,9 @@ export function AppProvider({
       submitOrderProof,
       fulfilment,
       currentDeliveryFee,
+      checkoutQuote,
+      quoteLoading,
+      checkoutTotals,
       toast,
       lang,
       dir,
