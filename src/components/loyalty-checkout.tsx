@@ -20,6 +20,7 @@ export function LoyaltyCheckout({ delivery }: { delivery: boolean }) {
   const [preview, setPreview] = useState<CartPointsPreview | null>(null);
   const [vouchers, setVouchers] = useState<Redemption[]>([]);
   const [allowStacking, setAllowStacking] = useState(false);
+  const [dashboardLoaded, setDashboardLoaded] = useState(false);
   const active = loyaltyEnabled && loggedIn && subtotal > 0;
 
   // The estimate is debounced: typing in the cart must not fire a request per tap
@@ -38,8 +39,16 @@ export function LoyaltyCheckout({ delivery }: { delivery: boolean }) {
   useEffect(() => {
     if (!active) return;
     let stale = false;
+    setDashboardLoaded(false);
     loyaltyApi.redemptions(authFetch, "Available").then((list) => { if (!stale) setVouchers(list); }).catch(() => { if (!stale) setVouchers([]); });
-    loyaltyApi.dashboard(authFetch).then((d) => { if (!stale) setAllowStacking(d.allowStackingWithCoupons === true); }).catch(() => {});
+    loyaltyApi.dashboard(authFetch).then((d) => {
+      if (!stale) {
+        setAllowStacking(d.allowStackingWithCoupons === true);
+        setDashboardLoaded(true);
+      }
+    }).catch(() => {
+      if (!stale) setDashboardLoaded(true);
+    });
     return () => { stale = true; };
   }, [active, authFetch]);
 
@@ -67,12 +76,12 @@ export function LoyaltyCheckout({ delivery }: { delivery: boolean }) {
     [vouchers, subtotal, cartItems, delivery, deliveryFee, coupon, allowStacking, preview?.redemptionStackingBlockedByCoupon],
   );
 
-  // A selected voucher that stopped being valid (coupon added, item removed) is dropped
+  // A selected voucher that stopped being valid (coupon added, item removed) is dropped once dashboard stacking policy is known
   useEffect(() => {
-    if (!rewardRedemptionId) return;
+    if (!rewardRedemptionId || !dashboardLoaded) return;
     const found = checks.find((entry) => entry.voucher.id === rewardRedemptionId);
     if (vouchers.length > 0 && (!found || !found.result.ok)) setRewardRedemptionId(null);
-  }, [checks, vouchers.length, rewardRedemptionId, setRewardRedemptionId]);
+  }, [checks, vouchers.length, dashboardLoaded, rewardRedemptionId, setRewardRedemptionId]);
 
   if (!active) return null;
 

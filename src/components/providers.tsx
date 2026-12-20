@@ -50,7 +50,7 @@ import {
   type RestaurantBranding,
 } from "@/lib/api";
 import { menuApi, menuProduct, TenantApiError } from "@/lib/tenant-menu";
-import { loyaltyErrorMessage, loyaltyErrorKey } from "@/lib/loyalty";
+import { loyaltyErrorMessage, loyaltyErrorKey, type Redemption } from "@/lib/loyalty";
 import { pendingReferralCode, captureReferralFromUrl, clearPendingReferral } from "@/lib/referral";
 import {
   couponApi,
@@ -188,7 +188,7 @@ type AppContextValue = {
   loyaltyEnabled: boolean;
   // The claimed voucher (redemption id, not reward id) sent with the order
   rewardRedemptionId: string | null;
-  setRewardRedemptionId: (id: string | null) => void;
+  setRewardRedemptionId: (id: string | null, voucher?: Redemption | null) => void;
   orderNote: string;
   setOrderNote: (note: string) => void;
   profile: Profile;
@@ -771,7 +771,15 @@ export function AppProvider({
     liveTransport ? [] : seedOrders,
     decodeOrders,
   );
-  const [rewardRedemptionId, setRewardRedemptionId] = useState<string | null>(null);
+  const [rewardRedemptionId, setRewardRedemptionIdState] = useState<string | null>(null);
+  const [rewardVoucher, setRewardVoucher] = useState<Redemption | null>(null);
+  const setRewardRedemptionId = useCallback(
+    (id: string | null, voucher?: Redemption | null) => {
+      setRewardRedemptionIdState(id);
+      setRewardVoucher(id ? (voucher ?? null) : null);
+    },
+    [],
+  );
   const [coupon, setCoupon, couponReady] = usePersistentState<string | null>(
     storageKeys.coupon,
     null,
@@ -1427,7 +1435,7 @@ export function AppProvider({
       setOrderNote("");
       if (!silent) toast(t("تم تفريغ السلة"));
     },
-    [toast, t, setLines, setCoupon, setOrderNote],
+    [toast, t, setLines, setCoupon, setOrderNote, setRewardRedemptionId],
   );
 
   const updateProfile = useCallback(
@@ -1923,33 +1931,76 @@ export function AppProvider({
         appliedLoyaltyReward: checkoutQuote.appliedLoyaltyReward ?? null,
       };
     }
-    // The demo transport has no server to quote it: the seed catalogue's own
-    // arithmetic is the only total there is.
+    // The demo transport (or a guest / pre-address cart before /orders/preview
+    // can run) falls back to validated coupon + selected loyalty voucher math.
     const discount = coupon ? validatedCouponDiscount : 0;
     const fee = fulfilment === "delivery" && subtotal > 0 ? (currentDeliveryFee ?? 0) : 0;
+    const afterCoupon = Math.max(0, subtotal - discount);
+    let loyaltyDiscount = 0;
+    if (loyaltyEnabled && rewardRedemptionId && rewardVoucher) {
+      const meetsMin =
+        rewardVoucher.minOrderSubTotal == null || subtotal >= rewardVoucher.minOrderSubTotal;
+      if (meetsMin) {
+        if (rewardVoucher.rewardType === "FixedDiscountVoucher") {
+          loyaltyDiscount = Math.min(afterCoupon, Math.max(0, Number(rewardVoucher.discountValue) || 0));
+        } else if (rewardVoucher.rewardType === "PercentageDiscountVoucher") {
+          const pct = Math.max(0, Number(rewardVoucher.discountValue) || 0);
+          const raw = (afterCoupon * pct) / 100;
+          const capped =
+            rewardVoucher.maxDiscountAmount != null
+              ? Math.min(raw, Math.max(0, Number(rewardVoucher.maxDiscountAmount) || 0))
+              : raw;
+          loyaltyDiscount = Math.min(afterCoupon, capped);
+        } else if (rewardVoucher.rewardType === "FreeDeliveryVoucher" && fulfilment === "delivery") {
+          loyaltyDiscount = Math.min(
+            fee,
+            rewardVoucher.discountValue != null ? Math.max(0, Number(rewardVoucher.discountValue)) : fee,
+          );
+        }
+      }
+    }
+    const combinedDiscount = discount + loyaltyDiscount;
     return {
       source: "local",
       originalSubTotal: subtotal,
       offerDiscountAmount: 0,
       couponDiscountAmount: discount,
-      loyaltyDiscountAmount: 0,
+      loyaltyDiscountAmount: loyaltyDiscount,
       deliveryFee: fee,
       vatAmount: null,
-      discountAmount: discount,
-      totalSavingsAmount: discount,
-      total: Math.max(0, subtotal - discount + fee),
+      discountAmount: combinedDiscount,
+      totalSavingsAmount: combinedDiscount,
+      total: Math.max(0, subtotal + fee - combinedDiscount),
       estimatedLoyaltyPoints: 0,
       etaMinutes: null,
       currency: null,
       appliedOffers: [],
       appliedCoupon: null,
-      appliedLoyaltyReward: null,
+      appliedLoyaltyReward:
+        loyaltyEnabled && rewardRedemptionId && rewardVoucher
+          ? {
+              redemptionId: rewardRedemptionId,
+              rewardId: rewardVoucher.rewardId,
+              titleAr: rewardVoucher.titleAr,
+              titleEn: rewardVoucher.titleEn,
+              rewardType: rewardVoucher.rewardType,
+              pointsSpent: rewardVoucher.pointsSpent,
+              productDiscountAmount:
+                rewardVoucher.rewardType === "FreeDeliveryVoucher" ? 0 : loyaltyDiscount,
+              deliveryDiscountAmount:
+                rewardVoucher.rewardType === "FreeDeliveryVoucher" ? loyaltyDiscount : 0,
+              totalDiscountAmount: loyaltyDiscount,
+            }
+          : null,
     };
   }, [
     checkoutQuote,
     coupon,
     currentDeliveryFee,
     fulfilment,
+    loyaltyEnabled,
+    rewardRedemptionId,
+    rewardVoucher,
     subtotal,
     validatedCouponDiscount,
   ]);
