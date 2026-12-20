@@ -94,6 +94,7 @@ export function CartDiscounts() {
   const [vouchers, setVouchers] = useState<Redemption[]>([]);
   const [rewardsList, setRewardsList] = useState<RewardCard[]>([]);
   const [dashboard, setDashboard] = useState<LoyaltyDashboard | null>(null);
+  const [dashboardFailed, setDashboardFailed] = useState(false);
   const [loyaltyError, setLoyaltyError] = useState("");
   const [redeeming, setRedeeming] = useState(false);
 
@@ -107,11 +108,13 @@ export function CartDiscounts() {
       setVouchers([]);
       setRewardsList([]);
       setDashboard(null);
+      setDashboardFailed(false);
       setLoyaltyError("");
       return;
     }
     if (!sessionReady) return;
     let stale = false;
+    setDashboardFailed(false);
     Promise.allSettled([
       loyaltyApi.redemptions(authFetch, "Available"),
       loyaltyApi.dashboard(authFetch),
@@ -121,6 +124,7 @@ export function CartDiscounts() {
       const loadedDash = dashRes.status === "fulfilled" ? dashRes.value : null;
       setVouchers(loadedVouchers);
       setDashboard(loadedDash);
+      setDashboardFailed(dashRes.status === "rejected" || !loadedDash);
       if (loadedDash?.rewards && loadedDash.rewards.length > 0) {
         setRewardsList(loadedDash.rewards);
       } else {
@@ -362,6 +366,27 @@ export function CartDiscounts() {
         ) : active && blockedByCoupon && !selected ? (
           <p className="rounded-2xl border border-gold/25 bg-cream-50 px-3.5 py-2.5 text-[12px] font-semibold text-muted">
             {t("ما ينفعش تستخدم نقاط مع كود خصم في نفس الطلب")}
+          </p>
+        ) : active && !suggestedSpec && dashboardFailed ? (
+          <p className="rounded-2xl border border-line bg-cream-50 px-3.5 py-2.5 text-[12px] font-semibold text-muted">
+            {t("مش قادرين نجيب نقاطك دلوقتي، جرّب تحدّث الصفحة")}
+          </p>
+        ) : active && !suggestedSpec && dashboard ? (
+          <p className="rounded-2xl border border-line bg-cream-50 px-3.5 py-2.5 text-[12px] font-semibold text-muted">
+            {dashboard.nextRewardProgress &&
+            (dashboard.nextRewardProgress.targetTitleAr || dashboard.nextRewardProgress.targetTitleEn)
+              ? t("رصيدك {balance} نقطة، فاضل {missing} عشان {target}", {
+                  balance: dashboard.currentPointsBalance,
+                  missing: Math.max(0, dashboard.nextRewardProgress.pointsRemaining),
+                  target: localized(
+                    lang,
+                    dashboard.nextRewardProgress.targetTitleAr,
+                    dashboard.nextRewardProgress.targetTitleEn,
+                  ),
+                })
+              : t("رصيدك الحالي: {points} نقطة", {
+                  points: dashboard.currentPointsBalance,
+                })}
           </p>
         ) : active && suggestedSpec ? (
           <div>

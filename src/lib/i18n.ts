@@ -249,6 +249,8 @@ const en: Record<string, string> = {
   "كسبت +{points} نقطة": "You earned +{points} points",
   "حذف الصنف": "Remove this item",
   "سجّل دخولك لاستخدام نقاط الولاء": "Sign in to use your loyalty points",
+  "مش قادرين نجيب نقاطك دلوقتي، جرّب تحدّث الصفحة": "We couldn't load your points just now, try refreshing",
+  "رصيدك {balance} نقطة، فاضل {missing} عشان {target}": "You have {balance} points, {missing} more for {target}",
   "الحد الأدنى للطلب {amount} جنيه": "Minimum order is {amount} EGP",
   "أضف الصنف المشمول للسلة أولاً": "Add the qualifying item to the cart first",
   "رصيدك الحالي: {points} نقطة": "Your balance: {points} points",

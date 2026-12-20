@@ -88,9 +88,14 @@ function loyaltyFetch(options: {
   vouchers?: unknown[];
   redeemBody?: unknown;
   redeemStatus?: number;
+  dashboardRejects?: boolean;
+  catalog?: unknown[];
 }) {
   return vi.fn(async (path: string, init?: RequestInit) => {
-    if (path.includes("/loyalty/dashboard")) return json(options.dashboardBody);
+    if (path.includes("/loyalty/dashboard")) {
+      if (options.dashboardRejects) throw new TenantApiError(500, { "Loyalty.Unavailable": "boom" });
+      return json(options.dashboardBody);
+    }
     if (path.includes("/loyalty/redemptions")) return json(options.vouchers ?? []);
     if (path.includes("/redeem")) {
       redeemCalls.push({ path, key: new Headers(init?.headers).get("Idempotency-Key") });
@@ -106,7 +111,7 @@ function loyaltyFetch(options: {
       });
     }
     if (path.includes("/loyalty/rewards")) {
-      return json({ items: [], nextCursor: null, hasMore: false });
+      return json({ items: options.catalog ?? [], nextCursor: null, hasMore: false });
     }
     return json({});
   });
@@ -252,6 +257,44 @@ describe("CartDiscounts — using points from the cart", () => {
       expect(screen.getByRole("alert")).toHaveTextContent("رصيد نقاطك مش كفاية"),
     );
     expect(setRewardRedemptionId).not.toHaveBeenCalled();
+  });
+
+  it("shows the balance and the gap to the next reward when nothing is redeemable yet", async () => {
+    context({
+      authFetch: loyaltyFetch({
+        dashboardBody: dashboard({
+          currentPointsBalance: 415,
+          rewards: [],
+          nextRewardProgress: {
+            targetTitleAr: "قهوة مجانية",
+            targetTitleEn: "Free coffee",
+            currentPoints: 415,
+            targetPointsCost: 500,
+            pointsRemaining: 85,
+            progressPercentage: 83,
+            allRewardsUnlocked: false,
+          },
+        }),
+      }),
+    });
+    render(<CartDiscounts />);
+
+    expect(
+      await screen.findByText("رصيدك 415 نقطة، فاضل 85 عشان قهوة مجانية"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "استخدام" })).not.toBeInTheDocument();
+  });
+
+  it("says the points could not be loaded instead of hiding the row when the dashboard call fails", async () => {
+    context({
+      authFetch: loyaltyFetch({ dashboardBody: null, dashboardRejects: true }),
+    });
+    render(<CartDiscounts />);
+
+    expect(
+      await screen.findByText("مش قادرين نجيب نقاطك دلوقتي، جرّب تحدّث الصفحة"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "استخدام" })).not.toBeInTheDocument();
   });
 
   it("hides the points block entirely when the tenant has loyalty off", async () => {
