@@ -14,6 +14,7 @@ import {
   Phone,
   Star,
   Store,
+  UploadCloud,
   type LucideProps,
 } from "lucide-react";
 import { LeafletMap, type MapMarker } from "@/components/leaflet-map";
@@ -128,6 +129,26 @@ export function OrderTrackingView({ order }: { order: Order }) {
             </div>
           )}
 
+          {order.paymentStatus === 1 && !delivered ? (
+            <div className="card flex flex-wrap items-center justify-between gap-3 border border-brand/30 bg-brand-soft/40 p-4 lg:p-5">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-extrabold text-brand">
+                  {t("في انتظار رفع إثبات الدفع لتأكيد الطلب")}
+                </p>
+                <p className="mt-1 text-[11px] leading-5 text-muted">
+                  {t("ارفع صورة إيصال التحويل واضحة عشان المطعم يراجع الدفع ويبدأ تجهيز طلبك.")}
+                </p>
+              </div>
+              <Link
+                href={`/orders/${encodeURIComponent(order.id)}/upload-proof`}
+                className="inline-flex h-10 items-center gap-1.5 rounded-full bg-brand px-5 text-xs font-extrabold text-white transition hover:bg-brand-dark"
+              >
+                <UploadCloud className="size-4" />
+                {t("ارفع إيصال الدفع")}
+              </Link>
+            </div>
+          ) : null}
+
           <div className="card p-4 lg:p-5">
             {pickup ? (
               <div className="flex items-center gap-3">
@@ -204,6 +225,26 @@ export function OrderTrackingView({ order }: { order: Order }) {
               </ol>
             </div>
           </div>
+
+          {order.paymentStatus === 1 && !delivered ? (
+            <div className="card flex flex-wrap items-center justify-between gap-3 border border-brand/30 bg-brand-soft/40 p-4 lg:p-5">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-extrabold text-brand">
+                  {t("في انتظار رفع إثبات الدفع لتأكيد الطلب")}
+                </p>
+                <p className="mt-1 text-[11px] leading-5 text-muted">
+                  {t("ارفع صورة إيصال التحويل واضحة عشان المطعم يراجع الدفع ويبدأ تجهيز طلبك.")}
+                </p>
+              </div>
+              <Link
+                href={`/orders/${encodeURIComponent(order.id)}/upload-proof`}
+                className="inline-flex h-10 items-center gap-1.5 rounded-full bg-brand px-5 text-xs font-extrabold text-white transition hover:bg-brand-dark"
+              >
+                <UploadCloud className="size-4" />
+                {t("ارفع إيصال الدفع")}
+              </Link>
+            </div>
+          ) : null}
 
           <div className="card p-4 lg:p-5">
             <div className="flex items-center justify-between gap-3">

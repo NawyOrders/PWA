@@ -4,11 +4,14 @@ import { Heart } from "lucide-react";
 import { useApp } from "@/components/providers";
 import { ProductCard } from "@/components/product-card";
 import { EmptyState, MobilePageHeader } from "@/components/ui";
-import { products } from "@/lib/data";
+import { apiConfigured } from "@/lib/api";
+import { products, type Product } from "@/lib/data";
 
 export function FavoritesView() {
-  const { favorites, t } = useApp();
-  const favoriteProducts = products.filter((product) => favorites.includes(product.id));
+  const { favorites, productById, t } = useApp();
+  const favoriteProducts = favorites
+    .map((id) => productById(id) ?? (apiConfigured() ? undefined : products.find((product) => product.id === id)))
+    .filter((product): product is Product => Boolean(product));
 
   return (
     <div className="pb-10">

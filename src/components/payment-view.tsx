@@ -16,8 +16,14 @@ import {
   X,
 } from "lucide-react";
 import { apiPaymentMethod, useApp } from "@/components/providers";
-import { fetchPaymentMethodCodes } from "@/lib/api";
+import {
+  apiConfigured,
+  fetchPaymentMethodCodes,
+  fetchPaymentMethods,
+  type StorefrontPaymentMethod,
+} from "@/lib/api";
 import { CartSummary } from "@/components/cart-summary";
+import { LoadingIndicator } from "@/components/loading-indicator";
 import { CheckoutShell, Button } from "@/components/ui";
 import { useDialogFocus } from "@/hooks/use-dialog-focus";
 import { RECEIPT_IMAGE_TYPES, validateImageFile } from "@/lib/media";
@@ -57,13 +63,15 @@ const methods: {
 
 export function PaymentView() {
   const router = useRouter();
-  const { toast, t, fulfilment, clearCart, lines, placeOrder } = useApp();
+  const { toast, t, lang, fulfilment, clearCart, lines, placeOrder } = useApp();
   const [method, setMethod] = useState<MethodId>("instapay");
   // Codes the tenant accepts; null until known, then the list is filtered to match.
   const [allowedCodes, setAllowedCodes] = useState<string[] | null>(null);
+  const [methodDetails, setMethodDetails] = useState<StorefrontPaymentMethod[] | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [error, setError] = useState("");
   const [showModal, setShowModal] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [copied, setCopied] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const submittedRef = useRef(false);
@@ -71,13 +79,18 @@ export function PaymentView() {
 
   useEffect(() => {
     let alive = true;
-    fetchPaymentMethodCodes()
-      .then((codes) => {
-        if (alive && codes.length > 0) setAllowedCodes(codes);
-      })
-      .catch(() => {
-        // Keep every method when the tenant list can't be read.
-      });
+    const load = apiConfigured()
+      ? fetchPaymentMethods().then((items) => {
+          if (!alive || items.length === 0) return;
+          setAllowedCodes(items.map((item) => item.paymentMethod));
+          setMethodDetails(items);
+        })
+      : fetchPaymentMethodCodes().then((codes) => {
+          if (alive && codes.length > 0) setAllowedCodes(codes);
+        });
+    load.catch(() => {
+      // Keep every method when the tenant list can't be read.
+    });
     return () => {
       alive = false;
     };
@@ -92,6 +105,15 @@ export function PaymentView() {
   useEffect(() => {
     if (activeMethod !== method) setMethod(activeMethod);
   }, [activeMethod, method]);
+
+  const selectedMeta =
+    methodDetails?.find((item) => item.paymentMethod === apiPaymentMethod(activeMethod)) ?? null;
+  const requiresProof = selectedMeta
+    ? Boolean(selectedMeta.requiresVerificationProof)
+    : activeMethod === "instapay";
+  const accountIdentifier = selectedMeta?.accountIdentifier?.trim() || "01010010010";
+  const instructions =
+    (lang === "en" ? selectedMeta?.instructionsEn : selectedMeta?.instructionsAr)?.trim() || null;
 
   useEffect(() => {
     return () => {
@@ -117,11 +139,13 @@ export function PaymentView() {
   const finalize = async () => {
     if (submittedRef.current) return;
     submittedRef.current = true;
+    setSubmitting(true);
     setShowModal(false);
 
-    const order = await placeOrder(method, receipt?.file ?? null);
+    const order = await placeOrder(activeMethod, requiresProof ? (receipt?.file ?? null) : null);
     if (!order) {
       submittedRef.current = false;
+      setSubmitting(false);
       // placeOrder already toasted the real reason (branch closed
       if (lines.length === 0) {
         toast(t("سلتك فاضية"), "info");
@@ -131,21 +155,26 @@ export function PaymentView() {
     }
 
     clearCart(true);
+    if (order.paymentStatus === 1) {
+      router.push("/orders");
+      return;
+    }
     toast(t("تم تأكيد طلبك بنجاح، جاري تحضيره الآن"), "info");
     router.push("/");
   };
 
   const confirm = () => {
+    if (submitting || submittedRef.current) return;
     if (lines.length === 0) {
       toast(t("سلتك فاضية"), "info");
       router.push("/cart");
       return;
     }
-    if (method === "instapay" && !receipt) {
+    if (requiresProof && !receipt) {
       setError("ارفع صورة إثبات الدفع الأول قبل تأكيد الطلب.");
       return;
     }
-    if (method === "instapay") {
+    if (requiresProof) {
       setShowModal(true);
       return;
     }
@@ -154,17 +183,22 @@ export function PaymentView() {
 
   const copyNumber = async () => {
     try {
-      await navigator.clipboard.writeText("01010010010");
+      await navigator.clipboard.writeText(accountIdentifier);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      setError("انسخ الرقم يدوياً: 01010010010");
+      if (accountIdentifier === "01010010010") {
+        setError("انسخ الرقم يدوياً: 01010010010");
+      } else {
+        setError(t("انسخ الحساب يدوياً: {account}", { account: accountIdentifier }));
+      }
     }
   };
 
   return (
     <>
-      <CheckoutShell
+      <div aria-hidden={submitting} inert={submitting}>
+        <CheckoutShell
         activeStep={2}
         title="اختار طريقة الدفع اللي تريحك"
         subtitle="كل طرق الدفع آمنة، اختار الأسهل ليك وأكد طلبك."
@@ -188,7 +222,7 @@ export function PaymentView() {
 
               <div className="motion-stagger mt-4 space-y-2.5">
                 {visibleMethods.map((item) => {
-                  const active = method === item.id;
+                  const active = activeMethod === item.id;
                   return (
                     <button
                       key={item.id}
@@ -221,7 +255,7 @@ export function PaymentView() {
                 })}
               </div>
 
-              {method === "instapay" ? (
+              {requiresProof ? (
                 <div className="mt-5 rounded-2xl border border-line bg-cream-50 p-4">
                   <div className="flex items-center justify-between gap-3">
                     <h3 className="flex items-center gap-2 text-sm font-extrabold">
@@ -238,7 +272,12 @@ export function PaymentView() {
                     </button>
                   </div>
                   <p className="mt-2 text-[11px] text-muted">
-                    {t("ادفع على رقم")} <span className="font-bold text-ink">01010010010</span> {t("وارفع صورة التحويل.")}
+                    {instructions ?? (
+                      <>
+                        {t("ادفع على رقم")} <span className="font-bold text-ink">{accountIdentifier}</span>{" "}
+                        {t("وارفع صورة التحويل.")}
+                      </>
+                    )}
                   </p>
 
                   <input
@@ -285,14 +324,14 @@ export function PaymentView() {
                 </div>
               ) : null}
 
-              {method === "cash" ? (
+              {activeMethod === "cash" ? (
                 <p className="mt-4 flex items-start gap-2 rounded-xl bg-success-soft/60 px-3 py-2.5 text-[11px] leading-5 text-success">
                   <ShieldCheck className="mt-0.5 size-4 shrink-0" />
                   {t("جهّز المبلغ المناسب لمندوب التوصيل عند استلام طلبك.")}
                 </p>
               ) : null}
 
-              {method === "wallet" ? (
+              {activeMethod === "wallet" && !requiresProof ? (
                 <p className="mt-4 flex items-start gap-2 rounded-xl bg-[#fff6e2] px-3 py-2.5 text-[11px] leading-5 text-[#a2700a]">
                   <Info className="mt-0.5 size-4 shrink-0" />
                   {t("هيتواصل معاك مندوب الدفع لتأكيد تحويل المحفظة قبل تجهيز الطلب.")}
@@ -321,11 +360,40 @@ export function PaymentView() {
             showItems
             delivery={fulfilment === "delivery"}
             ctaLabel="تأكيد الطلب"
+            ctaDisabled={submitting}
             onCta={confirm}
             note="بالضغط على تأكيد الطلب، أنت موافق على الشروط والأحكام."
           />
         }
       />
+      </div>
+
+      {submitting ? (
+        <div
+          aria-busy="true"
+          aria-live="polite"
+          className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-cream/85 p-6 text-center backdrop-blur-sm"
+        >
+          <LoadingIndicator
+            className="size-16"
+            label={t(
+              requiresProof
+                ? "جاري تأكيد طلبك ورفع إثبات الدفع..."
+                : "جاري تأكيد طلبك...",
+            )}
+          />
+          <p className="text-base font-extrabold text-ink">
+            {t(
+              requiresProof
+                ? "جاري تأكيد طلبك ورفع إثبات الدفع..."
+                : "جاري تأكيد طلبك...",
+            )}
+          </p>
+          <p className="text-xs text-muted">
+            {t("من فضلك انتظر لحظة، جاري تحويلك...")}
+          </p>
+        </div>
+      ) : null}
 
       {showModal ? (
         <div

@@ -10,15 +10,16 @@ import { branchHoursLabel } from "@/lib/branding";
 
 export function PickupView() {
   const router = useRouter();
-  const { fulfilment, setFulfilment, subtotal, count, t, lang, addresses, selectedAddressId, selectedBranchId, coupon, couponDiscount, branches, deliveryFee } = useApp();
+  const { fulfilment, setFulfilment, count, t, lang, addresses, selectedAddressId, selectedBranchId, coupon, branches, checkoutTotals } = useApp();
   const branch = branches.find((item) => item.id === selectedBranchId) ?? branches[0];
   const selectedAddress = addresses.find((address) => address.id === selectedAddressId) ?? null;
   const deliveryAddress = selectedAddress
     ? `${t(selectedAddress.area)}${lang === "ar" ? "، " : ", "}${t(selectedAddress.detail)}`
     : t("اختار عنوان التوصيل");
-  const fee = fulfilment === "delivery" && subtotal > 0 ? (deliveryFee ?? 0) : 0;
-  const discount = coupon ? couponDiscount : 0;
-  const total = Math.max(0, subtotal - discount + fee);
+  // The server's quote owns every line of the total; the browser never re-does it
+  const fee = fulfilment === "delivery" ? checkoutTotals.deliveryFee : 0;
+  const discount = checkoutTotals.couponDiscountAmount + checkoutTotals.loyaltyDiscountAmount;
+  const total = checkoutTotals.total;
 
   function confirmFulfilment() {
     router.push(fulfilment === "delivery" ? "/checkout/delivery" : "/checkout/branch");
@@ -144,7 +145,7 @@ export function PickupView() {
             <dl className="mt-4 space-y-3 text-xs sm:text-sm">
               <div className="flex items-center justify-between gap-4">
                 <dt className="text-muted">{t("المجموع الفرعي")}</dt>
-                <dd className="font-bold">{formatPrice(subtotal)} {t("جنيه")}</dd>
+                <dd className="font-bold">{formatPrice(checkoutTotals.originalSubTotal)} {t("جنيه")}</dd>
               </div>
               <div className="flex items-center justify-between gap-4">
                 <dt className="text-muted">{t("رسوم التوصيل")}</dt>
@@ -152,7 +153,7 @@ export function PickupView() {
               </div>
               {discount > 0 ? (
                 <div className="flex items-center justify-between gap-4 text-success">
-                  <dt>{t("الخصم ({code})", { code: coupon ?? "" })}</dt>
+                  <dt>{t("الخصم ({code})", { code: checkoutTotals.appliedCoupon?.code ?? coupon ?? "" })}</dt>
                   <dd className="font-bold">- {formatPrice(discount)} {t("جنيه")}</dd>
                 </div>
               ) : null}
