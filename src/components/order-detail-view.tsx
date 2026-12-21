@@ -23,6 +23,7 @@ import { useApp } from "@/components/providers";
 import { orderStatusLabel, orderStatusTone } from "@/lib/order-status";
 import { itemsLabel } from "@/lib/plural";
 import { orderBackHref, orderBackLabelKey, orderTrackingHref } from "@/lib/order-links";
+import { useReorder } from "@/components/use-reorder";
 import { LoadingIndicator } from "@/components/loading-indicator";
 import { MobilePageHeader } from "@/components/ui";
 import { formatPrice } from "@/lib/data";
@@ -65,6 +66,7 @@ function MoneyRow({
 
 export function OrderDetailView({ orderId }: { orderId: string }) {
   const { authFetch, lang, orders, ready, sessionStatus, t, toast } = useApp();
+  const reorderOrder = useReorder();
   const [order, setOrder] = useState<CustomerOrderDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -374,13 +376,14 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
               </Link>
             ) : null}
             {order.canReorder ? (
-              <Link
-                href={`/orders/${order.orderId}/reorder`}
+              <button
+                type="button"
+                onClick={() => void reorderOrder({ id: orderId, orderId: order.orderId })}
                 className="btn-gradient flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-sm font-extrabold text-white"
               >
                 <RotateCcw className="size-4" />
                 {t("إعادة طلب هذه الوجبات")}
-              </Link>
+              </button>
             ) : null}
             {order.canDownloadReceipt ? (
               <button

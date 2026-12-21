@@ -5,10 +5,10 @@ import { bypassImageOptimizer } from "@/lib/tenant-menu";
 import Link from "next/link";
 import { ChevronLeft, ReceiptText, RotateCcw, Truck, UploadCloud } from "lucide-react";
 import { useApp } from "@/components/providers";
-import { formatPrice, paymentMethodLabels, productsById, toArabicDigits, user, type Order } from "@/lib/data";
-import { apiConfigured } from "@/lib/api";
+import { formatPrice, toArabicDigits, type Order } from "@/lib/data";
 import { orderStatusLabel, orderStatusTone } from "@/lib/order-status";
 import { orderDetailsHref, orderTrackingHref } from "@/lib/order-links";
+import { useReorder } from "@/components/use-reorder";
 
 export function orderDetailHref(order: Pick<Order, "id" | "orderId">): string {
   // The API-mapped orders keep the order number as their display id, so the page
@@ -17,30 +17,16 @@ export function orderDetailHref(order: Pick<Order, "id" | "orderId">): string {
 }
 
 export function OrdersView() {
-  const { addItem, productById, toast, t, lang, orders } = useApp();
+  const { t, lang, orders } = useApp();
+  const reorderOrder = useReorder();
 
   const current = orders.filter((order) => order.status === "preparing");
   const previous = orders.filter((order) => order.status === "delivered");
   const display = (value: string | number) => (lang === "ar" ? toArabicDigits(value) : String(value));
 
   const reorder = (order: Order) => {
-    const items = order.items ?? [];
-    if (items.length === 0) {
-      toast(t("مفيش أصناف محفوظة للطلب ده"), "info");
-      return;
-    }
-    items.forEach((item) => {
-      const product = productById(item.productId) ?? (apiConfigured() ? undefined : productsById[item.productId]);
-      if (!product) return;
-      addItem(item.productId, {
-        qty: item.qty,
-        price: item.price > 0 ? item.price : product.price,
-        size: item.size,
-        extras: item.extras,
-        note: item.note,
-      });
-    });
-    toast(t("تمت إضافة طلبك السابق إلى السلة"));
+    // Same action as the details page: the order's items go straight into the cart
+    void reorderOrder(order);
   };
 
   const renderOrder = (order: Order, index: number) => {

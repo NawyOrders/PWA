@@ -162,7 +162,7 @@ describe("OrderDetailView — the receipt view, straight from the order payload"
     render(<OrderDetailView orderId="order-1" />);
 
     await screen.findByText("بابلو");
-    expect(screen.queryByRole("link", { name: /إعادة طلب هذه الوجبات/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /إعادة طلب هذه الوجبات/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /عرض الفاتورة الإلكترونية/ })).not.toBeInTheDocument();
   });
 
@@ -211,6 +211,15 @@ describe("OrderDetailView — the receipt view, straight from the order payload"
     await screen.findByText("بابلو");
 
     expect(screen.queryByRole("link", { name: /تتبع الطلب/ })).not.toBeInTheDocument();
+  });
+
+  it("reorders in place: a button, never a link to a /reorder page", async () => {
+    render(<OrderDetailView orderId="order-1" />);
+    await screen.findByText("بابلو");
+
+    const reorder = screen.getByRole("button", { name: /إعادة طلب هذه الوجبات/ });
+    expect(reorder.closest("a")).toBeNull();
+    expect(screen.queryByRole("link", { name: /إعادة طلب هذه الوجبات/ })).not.toBeInTheDocument();
   });
 
   it("asks the server for the receipt as HTML when it is allowed", async () => {
