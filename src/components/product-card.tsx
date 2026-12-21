@@ -39,7 +39,7 @@ export function ProductCard({
           <Image
             src={product.image}
             unoptimized={bypassImageOptimizer(product.image)}
-            alt={t(product.name)}
+            alt=""
             fill
             sizes="(max-width: 1024px) 45vw, 280px"
             className="object-cover transition-transform duration-500 group-hover:scale-[1.06]"

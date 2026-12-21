@@ -123,7 +123,7 @@ export function SearchView({ query }: { query: string }) {
                   }`}
                 >
                   <span className="relative size-12 overflow-hidden rounded-full">
-                    <Image src={category.image} unoptimized={bypassImageOptimizer(category.image)} alt={t(category.name)} fill sizes="48px" className="object-cover" />
+                    <Image src={category.image} unoptimized={bypassImageOptimizer(category.image)} alt="" fill sizes="48px" className="object-cover" />
                   </span>
                 </span>
                 <span className={`whitespace-nowrap text-[10px] font-bold ${active ? "text-brand" : "text-ink"}`}>{t(category.name)}</span>
