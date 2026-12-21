@@ -1,6 +1,7 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { OrdersView } from "@/components/orders-view";
+import { OrdersView, orderDetailHref } from "@/components/orders-view";
+import { customerOrders } from "@/lib/tenant-orders";
 import { renderApp } from "@/test/render";
 
 vi.mock("next/navigation", () => ({
@@ -58,5 +59,27 @@ describe("OrdersView", () => {
     expect(reorder).toBeInTheDocument();
     expect(reorder.closest("a")).toBeNull();
     expect(reorder.getAttribute("aria-expanded")).toBeNull();
+  });
+
+  it("links an API order to its real id, not the order number it displays", () => {
+    const [mapped] = customerOrders(
+      [
+        {
+          orderId: "01a23e86-8683-78b2-8a55-5a12f81baaf2",
+          orderNumber: "#ORD-20261204-0005",
+          status: "Completed",
+          fulfilmentType: "Delivery",
+          total: 70,
+          createdAtUtc: "2026-12-04T00:48:53.41838+00:00",
+          paymentMethod: "InstaPay",
+          paymentStatus: "PaymentConfirmed",
+          branchId: null,
+        } as never,
+      ],
+      "ar",
+    );
+    expect(mapped.id).toBe("#ORD-20261204-0005");
+    expect(orderDetailHref(mapped)).toBe("/orders/01a23e86-8683-78b2-8a55-5a12f81baaf2");
+    expect(orderDetailHref({ id: "10248" })).toBe("/orders/10248");
   });
 });

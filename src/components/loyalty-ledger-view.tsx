@@ -80,7 +80,7 @@ export function TransactionRow({ tx }: { tx: LoyaltyTransaction }) {
   return (
     <li className="flex items-center gap-3 px-4 py-3.5">
       {orderRef ? (
-        <Link href={`/orders/${orderRef}`} className="flex w-full items-center gap-3">
+        <Link href={`/orders/${orderRef}?from=loyalty`} className="flex w-full items-center gap-3">
           {body}
         </Link>
       ) : (

@@ -17,6 +17,7 @@ import {
   RotateCcw,
   Store,
 } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useApp } from "@/components/providers";
 import { LoadingIndicator } from "@/components/loading-indicator";
 import { MobilePageHeader } from "@/components/ui";
@@ -83,6 +84,13 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
   const [failed, setFailed] = useState(false);
   const [receiptBusy, setReceiptBusy] = useState(false);
 
+  // Where the user came from: the loyalty ledger tags its rows with ?from=loyalty.
+  // A direct visit, a reload or an unknown value falls back to the orders list.
+  const searchParams = useSearchParams();
+  const fromLoyalty = searchParams.get("from") === "loyalty";
+  const backHref = fromLoyalty ? "/loyalty" : "/orders";
+  const backLabel = fromLoyalty ? t("العودة لنقاطي") : t("العودة لطلباتي");
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -131,7 +139,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
     if (failed && local) {
       return (
         <div className="pb-10">
-          <MobilePageHeader title="تفاصيل الطلب" backHref="/orders" />
+          <MobilePageHeader title="تفاصيل الطلب" backHref={backHref} />
           <div className="shell px-4 lg:px-0">
             <div className="card mx-auto mt-5 max-w-xl p-6 text-center">
               <p className="text-sm font-extrabold">{t("طلبك رقم {number}", { number: local.id })}</p>
@@ -156,7 +164,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
     }
     return (
       <div className="pb-10">
-        <MobilePageHeader title="تفاصيل الطلب" backHref="/orders" />
+        <MobilePageHeader title="تفاصيل الطلب" backHref={backHref} />
         <div className="shell px-4 lg:px-0">
           <div className="card mx-auto mt-5 w-full max-w-xl px-6 py-10 text-center">
             <span className="mx-auto grid size-16 place-items-center rounded-full bg-brand-soft text-brand">
@@ -167,10 +175,10 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
               {t("مفيش طلب بالرقم ده، يمكن يكون اتحذف أو الرابط غلط.")}
             </p>
             <Link
-              href="/orders"
+              href={backHref}
               className="btn-gradient mt-6 inline-flex h-11 items-center justify-center rounded-full px-7 text-sm font-bold text-white"
             >
-              {t("العودة لطلباتي")}
+              {backLabel}
             </Link>
           </div>
         </div>
@@ -191,7 +199,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
 
   return (
     <div className="pb-10">
-      <MobilePageHeader title="تفاصيل الطلب" backHref="/orders" />
+      <MobilePageHeader title="تفاصيل الطلب" backHref={backHref} />
 
       <div className="shell px-4 lg:px-0">
         <div className="mx-auto max-w-[720px] space-y-3">
@@ -395,9 +403,9 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
             ) : null}
           </div>
 
-          <Link href="/orders" className="flex items-center justify-center gap-1.5 pt-1 text-[11px] font-bold text-muted">
+          <Link href={backHref} className="flex items-center justify-center gap-1.5 pt-1 text-[11px] font-bold text-muted">
             <ArrowRight className="size-3.5 ltr:rotate-180" />
-            {t("العودة لطلباتي")}
+            {backLabel}
           </Link>
         </div>
       </div>

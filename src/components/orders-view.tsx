@@ -8,6 +8,12 @@ import { useApp } from "@/components/providers";
 import { formatPrice, paymentMethodLabels, productsById, toArabicDigits, user, type Order } from "@/lib/data";
 import { apiConfigured } from "@/lib/api";
 
+export function orderDetailHref(order: Pick<Order, "id" | "orderId">): string {
+  // The API-mapped orders keep the order number as their display id, so the page
+  // link has to use the real id the details endpoint expects.
+  return `/orders/${encodeURIComponent(order.orderId ?? order.id)}`;
+}
+
 export function OrdersView() {
   const { addItem, productById, toast, t, lang, orders } = useApp();
 
@@ -97,7 +103,7 @@ export function OrdersView() {
           </span>
           <div className="flex items-center gap-2">
             <Link
-              href={`/orders/${encodeURIComponent(order.id)}`}
+              href={orderDetailHref(order)}
               className="flex h-9 items-center gap-1.5 rounded-full px-2 text-[11px] font-bold text-ink/70 transition hover:text-brand"
             >
               {t("التفاصيل")}
@@ -105,7 +111,7 @@ export function OrdersView() {
             </Link>
             {isCurrent ? (
               <Link
-                href={`/orders/${order.id}`}
+                href={orderDetailHref(order)}
                 className="flex h-9 items-center gap-1.5 rounded-full bg-brand px-4 text-[11px] font-bold text-white transition hover:bg-brand-dark"
               >
                 <Truck className="size-3.5" />

@@ -104,7 +104,8 @@ describe("LoyaltyLedgerView", () => {
       json({ items: [tx("a", 5, { orderNumber: "20261215-0193", referenceType: "Order", referenceId: "order-9" })], hasMore: false, nextCursor: null });
     render(<LoyaltyLedgerView />);
     const link = await screen.findByRole("link", { name: /عملية a/ });
-    expect(link).toHaveAttribute("href", "/orders/order-9");
+    // the row carries its origin so the details page can send the user back here
+    expect(link).toHaveAttribute("href", "/orders/order-9?from=loyalty");
   });
 
   it("shows the program's empty state instead of calling the API when loyalty is off", async () => {

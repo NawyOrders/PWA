@@ -901,6 +901,7 @@ const en: Record<string, string> = {
   "عامل توصيل الطلبات": "Delivery courier",
   "أحمد خالد": "Ahmed Khaled",
   "العودة لطلباتي": "Back to my orders",
+  "العودة لنقاطي": "Back to my points",
   "تابع طلبك الحالي وارجع لكل طلباتك السابقة في مكان واحد.": "Track your current order and revisit every past one in one place.",
   "اغلاق": "Close",
 
