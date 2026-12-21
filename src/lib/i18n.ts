@@ -1053,6 +1053,8 @@ const en: Record<string, string> = {
   "غير محدد": "Not specified",
   "الاستلام من: ": "Pickup from: ",
   "مفيش أصناف محفوظة للطلب ده": "No saved items for this order",
+  "الأصناف دي مش متاحة في المنيو دلوقتي": "These items are not on the menu right now",
+  "اتضاف للسلة، بس {items} مش متاحين دلوقتي": "Added to the cart, but {items} are not available right now",
   "مفيش طلبات جارية حالياً": "No active orders right now",
   "مفيش طلبات سابقة": "No past orders",
   "التطبيق هيكون متاح على المتجر قريباً": "The app will be available on the store soon",
