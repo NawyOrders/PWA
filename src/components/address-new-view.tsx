@@ -46,6 +46,7 @@ export function AddressNewView({ next = "/checkout/delivery" }: { next?: string 
   const [center, setCenter] = useState<[number, number]>(ALEXANDRIA);
   const [pin, setPin] = useState<LatLng | null>(null);
   const [mode, setMode] = useState<"list" | "form">("list");
+  const [saving, setSaving] = useState(false);
   // Where this step hands back to: a checkout keeps its own next, a new
   // registration returns to the storefront instead of an empty checkout.
   const checkoutNext = next.startsWith("/checkout");
@@ -153,15 +154,17 @@ export function AddressNewView({ next = "/checkout/delivery" }: { next?: string 
     if (!pin) setPin({ lat: center[0], lng: center[1] });
   };
 
-  const confirmPickedAddress = () => {
+  const confirmPickedAddress = async () => {
     const customTitle = customLabel.trim();
     if (kind === "other" && !customTitle) {
       toast(t("اكتب اسم العنوان أولاً"), "info");
       return;
     }
     const label = kind === "other" ? customTitle : t(addressKinds.find((item) => item.id === kind)!.label);
+    if (saving) return;
     const point = pin ?? { lat: center[0], lng: center[1] };
-    addAddress({
+    setSaving(true);
+    const saved = await addAddress({
       id: `addr-${Date.now()}`,
       title: label,
       detail: detail.trim() || pinLabel || areaName(point, lang),
@@ -173,6 +176,9 @@ export function AddressNewView({ next = "/checkout/delivery" }: { next?: string 
       street: detail.trim() || pinLabel || areaName(point, lang),
       landmark: detail.trim() ? detail.trim().slice(0, 500) : null,
     });
+    setSaving(false);
+    // Only a saved address moves the customer on; a refused one keeps the form
+    if (!saved) return;
     setMode("list");
     router.push(next);
   };
@@ -529,7 +535,8 @@ export function AddressNewView({ next = "/checkout/delivery" }: { next?: string 
                   <button
                     type="button"
                     onClick={confirmPickedAddress}
-                    className="btn-gradient mt-5 flex h-14 w-full items-center justify-center gap-2 rounded-2xl text-base font-extrabold text-white shadow-[0_18px_34px_-18px_color-mix(in_srgb,var(--color-brand)_95%,transparent)]"
+                    disabled={saving}
+                    className="btn-gradient mt-5 flex h-14 w-full items-center justify-center gap-2 rounded-2xl text-base font-extrabold text-white shadow-[0_18px_34px_-18px_color-mix(in_srgb,var(--color-brand)_95%,transparent)] disabled:opacity-70"
                   >
                     <ArrowRight className="size-5 ltr:rotate-180" strokeWidth={2.3} />
                     {t("تأكيد العنوان")}
