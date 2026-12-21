@@ -55,8 +55,9 @@ function RewardTile({
 }) {
   const { lang, t } = useApp();
   const image = safeImageUrl(reward.imageUrl);
-  const shortfall = balance == null ? 0 : Math.max(0, reward.pointsCost - balance);
-  const locked = shortfall > 0 || (!reward.isUnlocked && !reward.isCustomerLimitReached);
+  // An unknown balance is not a green light: the reward stays locked
+  const shortfall = balance == null ? null : Math.max(0, reward.pointsCost - balance);
+  const locked = shortfall == null || shortfall > 0 || (!reward.isUnlocked && !reward.isCustomerLimitReached);
   const capped = reward.isCustomerLimitReached;
   return (
     <li className="card flex h-full flex-col overflow-hidden">
@@ -83,7 +84,7 @@ function RewardTile({
         </p>
         {/* The locked extras keep their slot when absent so every card in a row ends level */}
         <p className={`text-[10px] font-bold text-muted ${locked ? "" : "invisible"}`}>
-          {t("ناقصك {points} نقطة", { points: shortfall > 0 ? shortfall : reward.pointsNeeded })}
+          {t("ناقصك {points} نقطة", { points: (shortfall ?? 0) > 0 ? shortfall ?? 0 : reward.pointsNeeded })}
         </p>
         <div className={locked ? "" : "invisible"} aria-hidden={!locked}>
           <ProgressBar percent={locked ? reward.progressPercentage : 0} label={t("التقدم نحو المكافأة")} />
@@ -207,7 +208,11 @@ export function LoyaltyView() {
   const redeem = async (reward: RewardCard) => {
     if (redeemingId) return;
     // The action itself respects the balance, not only the label
-    if (dashboard && reward.pointsCost > dashboard.currentPointsBalance) {
+    if (!dashboard) {
+      toast(t("مش قادرين نتأكد من رصيد نقاطك دلوقتي، جرّب تحدّث الصفحة"), "error");
+      return;
+    }
+    if (reward.pointsCost > dashboard.currentPointsBalance) {
       toast(
         t("رصيدك مش كافي للمكافأة دي، ناقصك {points} نقطة", {
           points: reward.pointsCost - dashboard.currentPointsBalance,

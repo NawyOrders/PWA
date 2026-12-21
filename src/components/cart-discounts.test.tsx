@@ -179,6 +179,17 @@ describe("CartDiscounts — using points from the cart", () => {
     expect(use).toBeDisabled();
   });
 
+  it("treats an unknown balance as unusable instead of assuming it is enough", async () => {
+    context({
+      authFetch: loyaltyFetch({ dashboardBody: dashboard(), dashboardRejects: true }),
+    });
+    render(<CartDiscounts />);
+
+    expect(await screen.findByText(/مش قادرين نجيب نقاطك دلوقتي/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "استخدام" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/استبدل 400 نقطة/)).not.toBeInTheDocument();
+  });
+
   it("does not fire a redeem when the balance cannot cover it", async () => {
     const user = userEvent.setup();
     context({

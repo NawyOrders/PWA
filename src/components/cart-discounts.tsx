@@ -190,9 +190,11 @@ export function CartDiscounts() {
   // The API's own balance, not a cached number: a reward the balance cannot cover
   // is never usable, whatever the catalog says about it.
   const balance = dashboard?.currentPointsBalance ?? null;
+  // An unknown balance is never treated as affordable: a failed dashboard fetch
+  // must not turn every reward back into a usable one.
   const shortfallOf = (reward: RewardCard) =>
-    balance == null ? 0 : Math.max(0, reward.pointsCost - balance);
-  const affordable = (reward: RewardCard) => shortfallOf(reward) === 0;
+    balance == null ? null : Math.max(0, reward.pointsCost - balance);
+  const affordable = (reward: RewardCard) => balance != null && reward.pointsCost <= balance;
 
   const compatibleRewards = useMemo(
     () =>
@@ -235,9 +237,10 @@ export function CartDiscounts() {
   }, [blockedUnlockedReward, subtotal, cartItems, fulfilment, checkoutTotals.deliveryFee, checkoutTotals.source]);
 
   const lockedReward = useMemo(() => {
+    if (balance == null) return null;
     if (usableVoucher || unlockedReward || blockedUnlockedReward) return null;
     return compatibleRewards[0] ?? availableRewards[0] ?? null;
-  }, [usableVoucher, unlockedReward, blockedUnlockedReward, compatibleRewards, availableRewards]);
+  }, [usableVoucher, unlockedReward, blockedUnlockedReward, compatibleRewards, availableRewards, balance]);
 
   const allowStacking = dashboard?.allowStackingWithCoupons ?? true;
   // A coupon on a program that forbids stacking leaves nothing to offer, and says why
@@ -267,6 +270,11 @@ export function CartDiscounts() {
   const handleUseLoyalty = async () => {
     if (redeeming) return;
     setLoyaltyError("");
+    // Without the live balance nothing can be redeemed safely
+    if (balance == null) {
+      setLoyaltyError(t("مش قادرين نتأكد من رصيد نقاطك دلوقتي، جرّب تحدّث الصفحة"));
+      return;
+    }
 
     if (usableVoucher) {
       const check = checkVoucherEligibility({
@@ -290,7 +298,7 @@ export function CartDiscounts() {
       // Never fire a redeem the balance cannot cover
       if (!affordable(unlockedReward)) {
         setLoyaltyError(
-          t("رصيدك مش كافي للمكافأة دي، ناقصك {points} نقطة", { points: shortfallOf(unlockedReward) }),
+          t("رصيدك مش كافي للمكافأة دي، ناقصك {points} نقطة", { points: shortfallOf(unlockedReward) ?? 0 }),
         );
         return;
       }
@@ -432,11 +440,11 @@ export function CartDiscounts() {
                   <p className="mt-0.5 ps-6 text-[10px] font-semibold text-muted">
                     {t("أضف الصنف المشمول للسلة أولاً")}
                   </p>
-                ) : lockedReward && balance != null && shortfallOf(lockedReward) > 0 ? (
+                ) : lockedReward && balance != null && (shortfallOf(lockedReward) ?? 0) > 0 ? (
                   <p className="mt-0.5 ps-6 text-[10px] font-semibold text-muted">
                     {t("رصيدك الحالي: {points} نقطة", { points: balance })}
                     {" · "}
-                    {t("ناقصك {points} نقطة", { points: shortfallOf(lockedReward) })}
+                    {t("ناقصك {points} نقطة", { points: shortfallOf(lockedReward) ?? 0 })}
                   </p>
                 ) : null}
               </div>
