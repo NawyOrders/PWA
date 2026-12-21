@@ -82,6 +82,7 @@ const en: Record<string, string> = {
   "رجوع": "Back",
   "إغلاق": "Close",
   "الكل": "All",
+  "جـ": "EGP",
   "جنيه": "EGP",
   "ج.م": "EGP",
   "بحث": "Search",

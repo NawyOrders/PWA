@@ -64,7 +64,7 @@ describe("PaymentView", () => {
     await user.click(
       await screen.findByRole("button", { name: /انستا باي/ }),
     );
-    await user.click(screen.getByRole("button", { name: "تأكيد الطلب" }));
+    await user.click(screen.getByRole("button", { name: /تأكيد الطلب/ }));
 
     await waitFor(() =>
       expect(router.push).toHaveBeenCalledWith(
@@ -100,7 +100,7 @@ describe("PaymentView", () => {
     );
     expect(screen.queryByText("إثبات الدفع")).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "تأكيد الطلب" }));
+    await user.click(screen.getByRole("button", { name: /تأكيد الطلب/ }));
 
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/"));
     await waitFor(() =>

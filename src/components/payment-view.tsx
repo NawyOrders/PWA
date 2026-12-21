@@ -61,7 +61,7 @@ const methods: {
 
 export function PaymentView() {
   const router = useRouter();
-  const { toast, t, lang, fulfilment, clearCart, lines, placeOrder } = useApp();
+  const { toast, t, lang, fulfilment, clearCart, lines, placeOrder, checkoutTotals } = useApp();
   const [method, setMethod] = useState<MethodId>("instapay");
   // Codes the tenant accepts; null until known, then the list is filtered to match.
   const [allowedCodes, setAllowedCodes] = useState<string[] | null>(null);
@@ -178,16 +178,11 @@ export function PaymentView() {
           { label: "السلة", href: "/cart" },
           { label: "الدفع" },
         ]}
-        mobileTitle="الدفع"
+        mobileTitle="طريقة الدفع"
         main={
           <>
             <div className="card p-4 lg:p-6">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-extrabold lg:text-lg">{t("طريقة الدفع")}</h2>
-                <span className="rounded-full bg-cream-100 px-2.5 py-1 text-[10px] font-semibold text-muted">
-                  {t("عنوان أو فرع")}
-                </span>
-              </div>
+              <p className="text-[11px] font-semibold text-muted">{t("عنوان أو فرع")}</p>
 
               <div className="motion-stagger mt-4 space-y-2.5">
                 {visibleMethods.map((item) => {
@@ -233,6 +228,7 @@ export function PaymentView() {
             showLoyalty={false}
             delivery={fulfilment === "delivery"}
             ctaLabel="تأكيد الطلب"
+            ctaAmount={checkoutTotals.total}
             ctaDisabled={submitting}
             onCta={confirm}
             note="بالضغط على تأكيد الطلب، أنت موافق على الشروط والأحكام."
