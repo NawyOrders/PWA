@@ -8,11 +8,12 @@ import { useApp } from "@/components/providers";
 import { formatPrice, paymentMethodLabels, productsById, toArabicDigits, user, type Order } from "@/lib/data";
 import { apiConfigured } from "@/lib/api";
 import { orderStatusLabel, orderStatusTone } from "@/lib/order-status";
+import { orderDetailsHref, orderTrackingHref } from "@/lib/order-links";
 
 export function orderDetailHref(order: Pick<Order, "id" | "orderId">): string {
   // The API-mapped orders keep the order number as their display id, so the page
   // link has to use the real id the details endpoint expects.
-  return `/orders/${encodeURIComponent(order.orderId ?? order.id)}`;
+  return orderDetailsHref(order);
 }
 
 export function OrdersView() {
@@ -114,7 +115,7 @@ export function OrdersView() {
             </Link>
             {isCurrent ? (
               <Link
-                href={orderDetailHref(order)}
+                href={orderTrackingHref(order, "orders")}
                 className="flex h-9 items-center gap-1.5 rounded-full bg-brand px-4 text-[11px] font-bold text-white transition hover:bg-brand-dark"
               >
                 <Truck className="size-3.5" />

@@ -16,11 +16,13 @@ import {
   Phone,
   RotateCcw,
   Store,
+  Truck,
 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useApp } from "@/components/providers";
 import { orderStatusLabel, orderStatusTone } from "@/lib/order-status";
 import { itemsLabel } from "@/lib/plural";
+import { orderBackHref, orderBackLabelKey, orderTrackingHref } from "@/lib/order-links";
 import { LoadingIndicator } from "@/components/loading-indicator";
 import { MobilePageHeader } from "@/components/ui";
 import { formatPrice } from "@/lib/data";
@@ -71,9 +73,9 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
   // Where the user came from: the loyalty ledger tags its rows with ?from=loyalty.
   // A direct visit, a reload or an unknown value falls back to the orders list.
   const searchParams = useSearchParams();
-  const fromLoyalty = searchParams.get("from") === "loyalty";
-  const backHref = fromLoyalty ? "/loyalty" : "/orders";
-  const backLabel = fromLoyalty ? t("العودة لنقاطي") : t("العودة لطلباتي");
+  const from = searchParams.get("from");
+  const backHref = orderBackHref(from, orderId);
+  const backLabel = t(orderBackLabelKey(from));
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -360,8 +362,17 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
             </div>
           </section>
 
-          {/* Two doors out: order it again, or read the invoice */}
+          {/* The doors out: track it while it is live, order it again, or read the invoice */}
           <div className="space-y-2.5 pt-1">
+            {order.canTrack ? (
+              <Link
+                href={orderTrackingHref({ id: orderId, orderId: order.orderId }, "details")}
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-brand text-sm font-extrabold text-white transition hover:bg-brand-dark"
+              >
+                <Truck className="size-4" />
+                {t("تتبع الطلب")}
+              </Link>
+            ) : null}
             {order.canReorder ? (
               <Link
                 href={`/orders/${order.orderId}/reorder`}

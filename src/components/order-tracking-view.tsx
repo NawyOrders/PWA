@@ -42,7 +42,16 @@ const COMPLETED_STEPS = 2;
 const TRACK_INSET = 12.5;
 const TRACK_SPAN = 100 - TRACK_INSET * 2;
 
-export function OrderTrackingView({ order }: { order: Order }) {
+export function OrderTrackingView({
+  order,
+  backHref = "/orders",
+  backLabel,
+}: {
+  order: Order;
+  /** Where the user came from: the loyalty hub, the details page, or the orders list */
+  backHref?: string;
+  backLabel?: string;
+}) {
   const { t, lang, branches } = useApp();
   const [liveEta, setLiveEta] = useState(12);
   const delivered = order.status === "delivered";
@@ -71,7 +80,7 @@ export function OrderTrackingView({ order }: { order: Order }) {
 
   return (
     <div className="pb-10">
-      <MobilePageHeader title="تتبع الطلب" backHref="/orders" />
+      <MobilePageHeader title="تتبع الطلب" backHref={backHref} />
       <div className="shell lg:pt-8">
         <div className="hidden flex-col gap-4 lg:flex lg:flex-row lg:items-center lg:justify-between">
           <Breadcrumbs
@@ -82,10 +91,10 @@ export function OrderTrackingView({ order }: { order: Order }) {
             ]}
           />
           <Link
-            href="/orders"
+            href={backHref}
             className="flex items-center gap-1.5 text-sm font-bold text-brand transition hover:text-brand-dark"
           >
-            {t("العودة لطلباتي")}
+            {backLabel ?? t("العودة لطلباتي")}
             <ChevronLeft className="size-4 ltr:rotate-180" />
           </Link>
         </div>

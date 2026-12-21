@@ -30,7 +30,7 @@ const detail = (over: Record<string, unknown> = {}) => ({
   fulfilmentType: "Delivery",
   isActiveOrder: false,
   isTerminal: true,
-  canTrack: false,
+  canTrack: true,
   canReorder: true,
   canDownloadReceipt: true,
   requiresPaymentProofAction: false,
@@ -193,6 +193,24 @@ describe("OrderDetailView — the receipt view, straight from the order payload"
 
     const back = screen.getAllByRole("link", { name: /العودة لطلباتي/ });
     back.forEach((link) => expect(link).toHaveAttribute("href", "/orders"));
+  });
+
+  it("offers tracking while the order is still live, tagged with where it came from", async () => {
+    render(<OrderDetailView orderId="order-1" />);
+    await screen.findByText("بابلو");
+
+    expect(screen.getByRole("link", { name: /تتبع الطلب/ })).toHaveAttribute(
+      "href",
+      "/orders/order-1/tracking?from=details",
+    );
+  });
+
+  it("drops the tracking door once the order can no longer be tracked", async () => {
+    payload = detail({ canTrack: false });
+    render(<OrderDetailView orderId="order-1" />);
+    await screen.findByText("بابلو");
+
+    expect(screen.queryByRole("link", { name: /تتبع الطلب/ })).not.toBeInTheDocument();
   });
 
   it("asks the server for the receipt as HTML when it is allowed", async () => {
