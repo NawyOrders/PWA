@@ -161,12 +161,16 @@ describe("HomeView categories section", () => {
       within(categoryGrid()).getByRole("button", { name: /بيتزا/ }),
     );
 
-    expect(
-      within(categoryGrid()).getByRole("img", { name: "بيتزا" }),
-    ).toHaveAttribute(
+    // The chip image is decorative: the category name is the button label,
+    // so the image carries an empty alt and is found by its source instead.
+    const chipImage = within(categoryGrid())
+      .getByRole("button", { name: /بيتزا/ })
+      .querySelector("img");
+    expect(chipImage).toHaveAttribute(
       "src",
       expect.stringContaining("photo-tenant-category.jpg"),
     );
+    expect(chipImage).toHaveAttribute("alt", "");
     // The picked category's items fill the food menu
     const section = screen
       .getByRole("heading", { name: "قائمة الطعام" })
