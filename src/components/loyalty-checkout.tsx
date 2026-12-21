@@ -15,11 +15,12 @@ import {
 export function LoyaltyCheckout({ delivery }: { delivery: boolean }) {
   const {
     authFetch, loyaltyEnabled, loggedIn, lang, t, subtotal, lines, productById, coupon, couponDiscount,
-    deliveryFee, rewardRedemptionId, setRewardRedemptionId,
+    deliveryFee, rewardRedemptionId, setRewardRedemptionId, loyaltyDashboard,
   } = useApp();
   const [preview, setPreview] = useState<CartPointsPreview | null>(null);
   const [vouchers, setVouchers] = useState<Redemption[]>([]);
-  const [allowStacking, setAllowStacking] = useState(false);
+  // The stacking rule comes from the app's shared dashboard, not a second fetch
+  const allowStacking = loyaltyDashboard?.allowStackingWithCoupons === true;
   const active = loyaltyEnabled && loggedIn && subtotal > 0;
 
   // The estimate is debounced: typing in the cart must not fire a request per tap
@@ -39,7 +40,6 @@ export function LoyaltyCheckout({ delivery }: { delivery: boolean }) {
     if (!active) return;
     let stale = false;
     loyaltyApi.redemptions(authFetch, "Available").then((list) => { if (!stale) setVouchers(list); }).catch(() => { if (!stale) setVouchers([]); });
-    loyaltyApi.dashboard(authFetch).then((d) => { if (!stale) setAllowStacking(d.allowStackingWithCoupons === true); }).catch(() => {});
     return () => { stale = true; };
   }, [active, authFetch]);
 
