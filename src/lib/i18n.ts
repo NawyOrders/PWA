@@ -1082,6 +1082,7 @@ const en: Record<string, string> = {
   "مستخدمة": "Spent",
   "{points} نقطة": "{points} points",
   "ناقصك {points} نقطة": "{points} points to go",
+  "رصيدك مش كافي للمكافأة دي، ناقصك {points} نقطة": "Your balance is not enough for this reward, you need {points} more points",
   "التقدم نحو المكافأة": "Progress to reward",
   "وصلت للحد الأقصى": "Limit reached",
   "جارٍ الاستبدال": "Redeeming...",

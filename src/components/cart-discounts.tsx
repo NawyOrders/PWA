@@ -187,10 +187,18 @@ export function CartDiscounts() {
     [rewardsList],
   );
 
+  // The API's own balance, not a cached number: a reward the balance cannot cover
+  // is never usable, whatever the catalog says about it.
+  const balance = dashboard?.currentPointsBalance ?? null;
+  const shortfallOf = (reward: RewardCard) =>
+    balance == null ? 0 : Math.max(0, reward.pointsCost - balance);
+  const affordable = (reward: RewardCard) => shortfallOf(reward) === 0;
+
   const compatibleRewards = useMemo(
     () =>
       availableRewards.filter(
         (reward) =>
+          affordable(reward) &&
           freeItemBlockedReason(
             reward,
             subtotal,
@@ -200,18 +208,18 @@ export function CartDiscounts() {
             checkoutTotals.source,
           ) === null,
       ),
-    [availableRewards, subtotal, cartItems, fulfilment, checkoutTotals.deliveryFee, checkoutTotals.source],
+    [availableRewards, subtotal, cartItems, fulfilment, checkoutTotals.deliveryFee, checkoutTotals.source, balance],
   );
 
   const unlockedReward = useMemo(
-    () => compatibleRewards.find((reward) => reward.isUnlocked) ?? null,
+    () => compatibleRewards.find((reward) => affordable(reward)) ?? null,
     [compatibleRewards],
   );
 
   // Unlocked reward blocked by cart conditions (e.g. minOrderSubTotal) gets its own clear hint
   const blockedUnlockedReward = useMemo(() => {
     if (usableVoucher || unlockedReward) return null;
-    return availableRewards.find((reward) => reward.isUnlocked) ?? null;
+    return availableRewards.find((reward) => reward.isUnlocked && affordable(reward)) ?? null;
   }, [usableVoucher, unlockedReward, availableRewards]);
 
   const blockedUnlockedReason = useMemo(() => {
@@ -279,6 +287,13 @@ export function CartDiscounts() {
     }
 
     if (unlockedReward) {
+      // Never fire a redeem the balance cannot cover
+      if (!affordable(unlockedReward)) {
+        setLoyaltyError(
+          t("رصيدك مش كافي للمكافأة دي، ناقصك {points} نقطة", { points: shortfallOf(unlockedReward) }),
+        );
+        return;
+      }
       if (coupon && !allowStacking) {
         setLoyaltyError("اختار كود خصم أو قسيمة نقاط، مش الاتنين مع بعض");
         return;
@@ -417,11 +432,11 @@ export function CartDiscounts() {
                   <p className="mt-0.5 ps-6 text-[10px] font-semibold text-muted">
                     {t("أضف الصنف المشمول للسلة أولاً")}
                   </p>
-                ) : lockedReward && dashboard ? (
+                ) : lockedReward && balance != null && shortfallOf(lockedReward) > 0 ? (
                   <p className="mt-0.5 ps-6 text-[10px] font-semibold text-muted">
-                    {t("رصيدك الحالي: {points} نقطة", { points: dashboard.currentPointsBalance })}
+                    {t("رصيدك الحالي: {points} نقطة", { points: balance })}
                     {" · "}
-                    {t("ناقصك {points} نقطة", { points: lockedReward.pointsNeeded })}
+                    {t("ناقصك {points} نقطة", { points: shortfallOf(lockedReward) })}
                   </p>
                 ) : null}
               </div>

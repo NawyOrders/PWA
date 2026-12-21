@@ -41,10 +41,22 @@ function ProgressBar({ percent, label, tone = "brand" }: { percent: number; labe
   );
 }
 
-function RewardTile({ reward, onRedeem, busy }: { reward: RewardCard; onRedeem: (reward: RewardCard) => void; busy: boolean }) {
+function RewardTile({
+  reward,
+  balance,
+  onRedeem,
+  busy,
+}: {
+  reward: RewardCard;
+  /** The balance the API just reported: a reward above it is never offered */
+  balance: number | null;
+  onRedeem: (reward: RewardCard) => void;
+  busy: boolean;
+}) {
   const { lang, t } = useApp();
   const image = safeImageUrl(reward.imageUrl);
-  const locked = !reward.isUnlocked && !reward.isCustomerLimitReached;
+  const shortfall = balance == null ? 0 : Math.max(0, reward.pointsCost - balance);
+  const locked = shortfall > 0 || (!reward.isUnlocked && !reward.isCustomerLimitReached);
   const capped = reward.isCustomerLimitReached;
   return (
     <li className="card flex h-full flex-col overflow-hidden">
@@ -71,7 +83,7 @@ function RewardTile({ reward, onRedeem, busy }: { reward: RewardCard; onRedeem: 
         </p>
         {/* The locked extras keep their slot when absent so every card in a row ends level */}
         <p className={`text-[10px] font-bold text-muted ${locked ? "" : "invisible"}`}>
-          {t("ناقصك {points} نقطة", { points: reward.pointsNeeded })}
+          {t("ناقصك {points} نقطة", { points: shortfall > 0 ? shortfall : reward.pointsNeeded })}
         </p>
         <div className={locked ? "" : "invisible"} aria-hidden={!locked}>
           <ProgressBar percent={locked ? reward.progressPercentage : 0} label={t("التقدم نحو المكافأة")} />
@@ -194,6 +206,16 @@ export function LoyaltyView() {
 
   const redeem = async (reward: RewardCard) => {
     if (redeemingId) return;
+    // The action itself respects the balance, not only the label
+    if (dashboard && reward.pointsCost > dashboard.currentPointsBalance) {
+      toast(
+        t("رصيدك مش كافي للمكافأة دي، ناقصك {points} نقطة", {
+          points: reward.pointsCost - dashboard.currentPointsBalance,
+        }),
+        "error",
+      );
+      return;
+    }
     if (!redeemKey.current || redeemKey.current.rewardId !== reward.id) {
       redeemKey.current = { rewardId: reward.id, key: idempotencyKey() };
     }
@@ -414,7 +436,13 @@ export function LoyaltyView() {
                 ) : (
                   <ul className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
                     {shownRewards.map((reward) => (
-                      <RewardTile key={reward.id} reward={reward} onRedeem={(item) => void redeem(item)} busy={redeemingId === reward.id} />
+                      <RewardTile
+                        key={reward.id}
+                        reward={reward}
+                        balance={dashboard?.currentPointsBalance ?? null}
+                        onRedeem={(item) => void redeem(item)}
+                        busy={redeemingId === reward.id}
+                      />
                     ))}
                   </ul>
                 )}

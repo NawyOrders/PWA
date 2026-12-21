@@ -162,6 +162,40 @@ describe("CartDiscounts — using points from the cart", () => {
     expect(screen.getByRole("button", { name: "استخدام" })).toBeInTheDocument();
   });
 
+  it("never offers a reward the balance cannot cover, and names the shortfall", async () => {
+    context({
+      authFetch: loyaltyFetch({
+        dashboardBody: dashboard({
+          currentPointsBalance: 340,
+          rewards: [reward({ pointsCost: 600, pointsNeeded: 260, isUnlocked: true })],
+        }),
+      }),
+    });
+    render(<CartDiscounts />);
+
+    expect(await screen.findByText(/رصيدك الحالي: 340 نقطة/)).toBeInTheDocument();
+    expect(screen.getByText(/ناقصك 260 نقطة/)).toBeInTheDocument();
+    const use = screen.getByRole("button", { name: "استخدام" });
+    expect(use).toBeDisabled();
+  });
+
+  it("does not fire a redeem when the balance cannot cover it", async () => {
+    const user = userEvent.setup();
+    context({
+      authFetch: loyaltyFetch({
+        dashboardBody: dashboard({
+          currentPointsBalance: 340,
+          rewards: [reward({ pointsCost: 600, pointsNeeded: 260, isUnlocked: true })],
+        }),
+      }),
+    });
+    render(<CartDiscounts />);
+
+    const use = await screen.findByRole("button", { name: "استخدام" });
+    await user.click(use);
+    expect(redeemCalls).toHaveLength(0);
+  });
+
   it("redeems the points with an Idempotency-Key and applies the new voucher", async () => {
     const user = userEvent.setup();
     render(<CartDiscounts />);
