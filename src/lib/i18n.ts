@@ -20,6 +20,7 @@ const en: Record<string, string> = {
   "العودة للمساعدة": "Back to help",
   "الملف الشخصي": "Profile",
   "تسجيل الدخول": "Sign in",
+  "برنامج الولاء الخاص بك": "Your loyalty program",
   "بياناتك الأساسية": "Your details",
   "الاسم ده هو اللي هيظهر في طلباتك": "This is the name that shows on your orders",
   "الاسم الأول": "First name",
