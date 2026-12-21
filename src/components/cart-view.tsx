@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { bypassImageOptimizer } from "@/lib/tenant-menu";
-import { AlertTriangle, Minus, Plus } from "lucide-react";
+import { AlertTriangle, Minus, Plus, Trash2 } from "lucide-react";
 import { useApp } from "@/components/providers";
 import { itemsLabel } from "@/lib/plural";
 import { CartSummary } from "@/components/cart-summary";
@@ -20,8 +20,8 @@ function CartItem({ lineKey }: { lineKey: string }) {
   if (!product) return null;
 
   return (
-    <article className="flex items-center gap-3 rounded-[26px] bg-white p-3 shadow-soft transition duration-300 hover:shadow-pop lg:gap-4 lg:p-4">
-      <div className="relative size-24 shrink-0 overflow-hidden rounded-2xl bg-peach lg:size-28">
+    <article className="flex items-center gap-3 rounded-[26px] bg-white p-3.5 shadow-soft transition duration-300 hover:shadow-pop lg:gap-4 lg:p-4">
+      <div className="relative size-24 shrink-0 overflow-hidden rounded-2xl bg-brand-soft/65 lg:size-28">
         <Image
           src={product.image}
           unoptimized={bypassImageOptimizer(product.image)}
@@ -54,13 +54,35 @@ function CartItem({ lineKey }: { lineKey: string }) {
           </p>
         ) : null}
 
-        <div className="mt-1 flex items-end justify-between gap-3">
+        <div className="mt-2.5 flex items-end justify-between gap-3">
+          <div className="text-start">
+            <p className="text-lg font-extrabold text-brand">
+              {formatPrice(line.price * line.qty)} {t("جنيه")}
+            </p>
+            {line.qty > 1 ? (
+              <p className="text-[11px] font-semibold text-muted">
+                {formatPrice(line.price)} {t("جنيه")}
+              </p>
+            ) : null}
+          </div>
+
           {/* Quantity: dropping to zero removes the line and lands on the empty state */}
           <div
-            className="inline-flex items-center gap-2 rounded-full bg-cream-50 p-1"
+            className="inline-flex items-center gap-2 rounded-full border border-line/60 bg-cream-50 p-1 ltr:flex-row-reverse"
             role="group"
             aria-label={t("الكمية")}
           >
+            <button
+              type="button"
+              aria-label={t("زيادة الكمية")}
+              onClick={() => changeQty(line.key, 1)}
+              className="grid size-9 place-items-center rounded-full bg-brand text-brand-contrast shadow-[0_10px_20px_-12px_color-mix(in_srgb,var(--color-brand)_85%,transparent)] transition hover:bg-brand-dark"
+            >
+              <Plus className="size-4" strokeWidth={2.6} />
+            </button>
+            <span className="min-w-5 text-center text-base font-extrabold" aria-live="polite">
+              {line.qty}
+            </span>
             <button
               type="button"
               aria-label={line.qty <= 1 ? t("حذف الصنف") : t("إنقاص الكمية")}
@@ -69,28 +91,12 @@ function CartItem({ lineKey }: { lineKey: string }) {
               }
               className="grid size-9 place-items-center rounded-full bg-white text-ink shadow-soft transition hover:bg-cream-100"
             >
-              <Minus className="size-4" />
+              {line.qty <= 1 ? (
+                <Trash2 className="size-4 text-muted" />
+              ) : (
+                <Minus className="size-4" />
+              )}
             </button>
-            <span className="min-w-5 text-center text-base font-extrabold" aria-live="polite">
-              {line.qty}
-            </span>
-            <button
-              type="button"
-              aria-label={t("زيادة الكمية")}
-              onClick={() => changeQty(line.key, 1)}
-              className="grid size-9 place-items-center rounded-full bg-brand text-white shadow-[0_10px_20px_-12px_color-mix(in_srgb,var(--color-brand)_85%,transparent)] transition hover:bg-brand-dark"
-            >
-              <Plus className="size-4" strokeWidth={2.6} />
-            </button>
-          </div>
-
-          <div className="text-end">
-            <p className="text-[11px] font-semibold text-muted">
-              {formatPrice(line.price)} {t("جنيه")}
-            </p>
-            <p className="text-lg font-extrabold text-brand">
-              {formatPrice(line.price * line.qty)} {t("جنيه")}
-            </p>
           </div>
         </div>
       </div>
@@ -145,7 +151,23 @@ export function CartView() {
 
           <CartDiscounts />
 
-          {/* Mobile: the summary and its CTA come straight after the discounts */}
+          <div className="card p-4 motion-rise lg:p-5">
+            <h2 className="flex items-center gap-2 text-sm font-extrabold">
+              {t("ملاحظات على الطلب")}
+              <span className="rounded-full bg-cream-100 px-2 py-0.5 text-[9px] font-semibold text-muted">
+                {t("اختياري")}
+              </span>
+            </h2>
+            <textarea
+              value={orderNote}
+              onChange={(event) => setOrderNote(event.target.value.slice(0, 200))}
+              rows={2}
+              placeholder={t("عندك أي طلب خاص؟ اكتبه هنا...")}
+              className="mt-2.5 w-full resize-none rounded-xl border border-line bg-cream-50/70 px-4 py-3 text-xs leading-6 outline-none transition focus:border-brand/40 focus:bg-white"
+            />
+          </div>
+
+          {/* Mobile: the summary and its CTA come straight after the discounts and notes */}
           <div className="lg:hidden">
             <CartSummary
               ctaLabel="المتابعة لإتمام الطلب"
@@ -160,7 +182,6 @@ export function CartView() {
         </>
       }
       aside={
-        <>
         <div className="hidden lg:block">
           <CartSummary
             ctaLabel="المتابعة لإتمام الطلب"
@@ -171,22 +192,6 @@ export function CartView() {
             note="هتراجع بيانات التوصيل والدفع قبل تأكيد الطلب."
           />
         </div>
-        <div className="card p-4 motion-rise lg:p-5">
-            <h2 className="flex items-center gap-2 text-sm font-extrabold">
-              {t("ملاحظات على الطلب")}
-              <span className="rounded-full bg-cream-100 px-2 py-0.5 text-[9px] font-semibold text-muted">
-                {t("اختياري")}
-              </span>
-            </h2>
-            <textarea
-              value={orderNote}
-              onChange={(event) => setOrderNote(event.target.value.slice(0, 200))}
-              rows={3}
-              placeholder={t("عندك أي طلب خاص؟ اكتبه هنا...")}
-              className="mt-2.5 w-full resize-none rounded-xl border border-line bg-cream-50 px-4 py-3 text-xs leading-6 outline-none transition focus:border-brand/40"
-            />
-          </div>
-        </>
       }
     />
   );

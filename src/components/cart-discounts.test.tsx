@@ -85,7 +85,6 @@ let redeemCalls: Array<{ path: string; key: string | null }> = [];
 
 function loyaltyFetch(options: {
   dashboardBody?: unknown;
-  dashboardBody: unknown;
   vouchers?: unknown[];
   redeemBody?: unknown;
   redeemStatus?: number;
@@ -247,7 +246,7 @@ describe("CartDiscounts — using points from the cart", () => {
     await waitFor(() => expect(redeemCalls).toHaveLength(1));
     expect(redeemCalls[0].path).toContain("/loyalty/rewards/reward-1/redeem");
     expect(redeemCalls[0].key).toBeTruthy();
-    await waitFor(() => expect(setRewardRedemptionId).toHaveBeenCalledWith("redemption-new"));
+    await waitFor(() => expect(setRewardRedemptionId).toHaveBeenCalledWith("redemption-new", expect.anything()));
   });
 
   it("shows the real gap instead of a dead offer when the balance is below the reward", async () => {

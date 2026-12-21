@@ -15,12 +15,14 @@ import {
 export function LoyaltyCheckout({ delivery }: { delivery: boolean }) {
   const {
     authFetch, loyaltyEnabled, loggedIn, lang, t, subtotal, lines, productById, coupon, couponDiscount,
-    deliveryFee, rewardRedemptionId, setRewardRedemptionId, loyaltyDashboard,
+    deliveryFee, rewardRedemptionId, setRewardRedemptionId, loyaltyDashboard, loyaltyDashboardFailed,
   } = useApp();
   const [preview, setPreview] = useState<CartPointsPreview | null>(null);
   const [vouchers, setVouchers] = useState<Redemption[]>([]);
-  // The stacking rule comes from the app's shared dashboard, not a second fetch
+  // Production gates the voucher reconciliation on a loaded dashboard; the shared
+  // source is that dashboard now, so the flag is derived from it rather than fetched.
   const allowStacking = loyaltyDashboard?.allowStackingWithCoupons === true;
+  const dashboardLoaded = loyaltyDashboard !== null || loyaltyDashboardFailed;
   const active = loyaltyEnabled && loggedIn && subtotal > 0;
 
   // The estimate is debounced: typing in the cart must not fire a request per tap
@@ -40,6 +42,7 @@ export function LoyaltyCheckout({ delivery }: { delivery: boolean }) {
     if (!active) return;
     let stale = false;
     loyaltyApi.redemptions(authFetch, "Available").then((list) => { if (!stale) setVouchers(list); }).catch(() => { if (!stale) setVouchers([]); });
+
     return () => { stale = true; };
   }, [active, authFetch]);
 
@@ -67,12 +70,12 @@ export function LoyaltyCheckout({ delivery }: { delivery: boolean }) {
     [vouchers, subtotal, cartItems, delivery, deliveryFee, coupon, allowStacking, preview?.redemptionStackingBlockedByCoupon],
   );
 
-  // A selected voucher that stopped being valid (coupon added, item removed) is dropped
+  // A selected voucher that stopped being valid (coupon added, item removed) is dropped once dashboard stacking policy is known
   useEffect(() => {
-    if (!rewardRedemptionId) return;
+    if (!rewardRedemptionId || !dashboardLoaded) return;
     const found = checks.find((entry) => entry.voucher.id === rewardRedemptionId);
     if (vouchers.length > 0 && (!found || !found.result.ok)) setRewardRedemptionId(null);
-  }, [checks, vouchers.length, rewardRedemptionId, setRewardRedemptionId]);
+  }, [checks, vouchers.length, dashboardLoaded, rewardRedemptionId, setRewardRedemptionId]);
 
   if (!active) return null;
 

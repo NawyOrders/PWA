@@ -77,7 +77,7 @@ export function CartSummary({
   const ctaClasses = `motion-press mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-full text-base font-extrabold transition ${
     ctaDisabled
       ? "cursor-not-allowed bg-line text-muted"
-      : "bg-brand text-white shadow-[0_16px_30px_-18px_color-mix(in_srgb,var(--color-brand)_90%,transparent)] hover:bg-brand-dark"
+      : "bg-brand text-brand-contrast shadow-[0_16px_30px_-18px_color-mix(in_srgb,var(--color-brand)_90%,transparent)] hover:bg-brand-dark"
   }`;
 
   return (
@@ -207,14 +207,14 @@ export function CartSummary({
       </dl>
 
       {checkoutTotals.totalSavingsAmount > 0 || pointsEarned > 0 ? (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-peach px-4 py-3">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-brand-soft/65 px-4 py-3">
           {checkoutTotals.totalSavingsAmount > 0 ? (
             <p className="text-[12px] font-extrabold text-ink">
               {t("وفّرت {amount} جنيه", { amount: formatPrice(checkoutTotals.totalSavingsAmount) })}
             </p>
           ) : <span />}
           {pointsEarned > 0 ? (
-            <p className="flex items-center gap-1.5 text-[12px] font-extrabold text-ink">
+            <p className="flex items-center gap-1.5 text-[12px] font-extrabold text-brand">
               <Star className="size-4 text-gold" fill="currentColor" strokeWidth={0} />
               {t("كسبت +{points} نقطة", { points: pointsEarned })}
             </p>

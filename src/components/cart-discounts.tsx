@@ -301,7 +301,7 @@ export function CartDiscounts() {
         setLoyaltyError(check.reason);
         return;
       }
-      setRewardRedemptionId(usableVoucher.id);
+      setRewardRedemptionId(usableVoucher.id, usableVoucher);
       return;
     }
 
@@ -326,7 +326,7 @@ export function CartDiscounts() {
         ]);
         // Every surface reads the same source, so refresh it once after the spend
         await refreshLoyalty();
-        setRewardRedemptionId(res.redemption.id);
+        setRewardRedemptionId(res.redemption.id, res.redemption);
       } catch (err) {
         setLoyaltyError(loyaltyErrorMessage(err));
       } finally {
