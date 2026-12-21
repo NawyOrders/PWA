@@ -32,7 +32,20 @@ vi.mock("@/components/order-tracking-view", () => ({
 beforeEach(() => {
   nav.search = "";
   Object.assign(ctx, {
-    authFetch: vi.fn(),
+    authFetch: vi.fn(async () => ({
+      orderId: "order-1",
+      orderNumber: "#ORD-20261204-0005",
+      status: "OutForDelivery",
+      isTerminal: false,
+      items: [],
+      steps: [],
+      subTotal: 70,
+      deliveryFee: 0,
+      discountAmount: 0,
+      vatAmount: null,
+      total: 70,
+      paymentBanner: null,
+    })),
     lang: "ar",
     ready: true,
     t: (text: string) => text,
@@ -53,20 +66,20 @@ beforeEach(() => {
 });
 
 describe("OrderTrackingScreen — tracking has its own route and remembers the origin", () => {
-  it("returns to the orders list by default", () => {
+  it("returns to the orders list by default", async () => {
     render(<OrderTrackingScreen orderId="order-1" />);
-    expect(screen.getByRole("link", { name: "العودة لطلباتي" })).toHaveAttribute("href", "/orders");
+    expect(await screen.findByRole("link", { name: "العودة لطلباتي" })).toHaveAttribute("href", "/orders");
   });
 
-  it("returns to the loyalty hub when the ledger sent the user here", () => {
+  it("returns to the loyalty hub when the ledger sent the user here", async () => {
     nav.search = "?from=loyalty";
     render(<OrderTrackingScreen orderId="order-1" />);
-    expect(screen.getByRole("link", { name: "العودة لنقاطي" })).toHaveAttribute("href", "/loyalty");
+    expect(await screen.findByRole("link", { name: "العودة لنقاطي" })).toHaveAttribute("href", "/loyalty");
   });
 
-  it("returns to that order's details page when the details page sent the user here", () => {
+  it("returns to that order's details page when the details page sent the user here", async () => {
     nav.search = "?from=details";
     render(<OrderTrackingScreen orderId="order-1" />);
-    expect(screen.getByRole("link", { name: "العودة للتفاصيل" })).toHaveAttribute("href", "/orders/order-1");
+    expect(await screen.findByRole("link", { name: "العودة للتفاصيل" })).toHaveAttribute("href", "/orders/order-1");
   });
 });

@@ -8,29 +8,37 @@ import { useApp } from "@/components/providers";
 import { OrderTrackingView } from "@/components/order-tracking-view";
 import { LoadingIndicator } from "@/components/loading-indicator";
 import { MobilePageHeader } from "@/components/ui";
-import { customerOrders, orderApi } from "@/lib/tenant-orders";
+import { orderApi } from "@/lib/tenant-orders";
 import { orderBackHref, orderBackLabelKey } from "@/lib/order-links";
 import type { Order } from "@/lib/data";
+import type { CustomerOrderDetails, CustomerOrderTracking } from "@/lib/orders-types";
 
 // Tracking has its own route, and it remembers where the user came from:
 // ?from=loyalty goes back to the hub, ?from=details back to that order, and
 // anything else back to the orders list.
 export function OrderTrackingScreen({ orderId }: { orderId: string }) {
-  const { authFetch, lang, orders, ready, t } = useApp();
+  const { authFetch, orders, ready, t } = useApp();
   const searchParams = useSearchParams();
   const from = searchParams.get("from");
-  const [fetched, setFetched] = useState<Order | null>(null);
+  const [tracking, setTracking] = useState<CustomerOrderTracking | null>(null);
+  const [detail, setDetail] = useState<CustomerOrderDetails | null>(null);
   const [failed, setFailed] = useState(false);
 
   const local = orders.find((order) => order.orderId === orderId || order.id === orderId) ?? null;
 
   useEffect(() => {
-    if (!ready || local || fetched) return;
+    if (!ready || tracking) return;
     let cancelled = false;
     orderApi
-      .details(orderId, authFetch)
-      .then((detail) => {
-        if (!cancelled) setFetched(customerOrders([detail as never], lang)[0] ?? null);
+      .tracking(orderId, authFetch)
+      .then(async (payload) => {
+        if (cancelled) return;
+        setTracking(payload);
+        // The line items live on the details endpoint when tracking carries none
+        if (!payload.items || payload.items.length === 0) {
+          const full = await orderApi.details(orderId, authFetch).catch(() => null);
+          if (!cancelled) setDetail(full);
+        }
       })
       .catch(() => {
         if (!cancelled) setFailed(true);
@@ -38,13 +46,12 @@ export function OrderTrackingScreen({ orderId }: { orderId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [ready, local, fetched, orderId, authFetch, lang]);
+  }, [ready, tracking, orderId, authFetch]);
 
-  const order = local ?? fetched;
   const backHref = orderBackHref(from, orderId);
   const backLabel = t(orderBackLabelKey(from));
 
-  if (!order) {
+  if (!tracking) {
     if (failed) {
       return (
         <div className="pb-10">
@@ -76,5 +83,26 @@ export function OrderTrackingScreen({ orderId }: { orderId: string }) {
     );
   }
 
-  return <OrderTrackingView order={order} backHref={backHref} backLabel={backLabel} />;
+  const order: Order =
+    local ?? {
+      id: tracking.orderNumber ?? tracking.displayOrderNumber ?? orderId,
+      orderId: tracking.orderId,
+      status: tracking.isTerminal ? "delivered" : "preparing",
+      ...(tracking.status ? { apiStatus: tracking.status } : {}),
+      title: "",
+      date: "",
+      description: "",
+      total: tracking.total,
+      image: "/images/burger.webp",
+    };
+
+  return (
+    <OrderTrackingView
+      order={order}
+      tracking={tracking}
+      detailItems={detail?.items ?? null}
+      backHref={backHref}
+      backLabel={backLabel}
+    />
+  );
 }
