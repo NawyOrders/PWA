@@ -320,7 +320,7 @@ export function customerOrders(items: CustomerOrderListItem[], lang: "ar" | "en"
       status: isTerminalOrderStatus(item.status) ? "delivered" : "preparing",
       title: cancelled ? (lang === "ar" ? `${label} · ملغي` : `${label} · Cancelled`) : label,
       date: formatOrderDate(item.createdAtUtc, lang),
-      description: `#${id}`,
+      description: id.startsWith("#") ? id : `#${id}`,
       total: item.total,
       image: "/images/burger.webp",
       items: [],
