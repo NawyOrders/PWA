@@ -318,6 +318,7 @@ export function customerOrders(items: CustomerOrderListItem[], lang: "ar" | "en"
       id,
       orderId: item.orderId,
       status: isTerminalOrderStatus(item.status) ? "delivered" : "preparing",
+      ...(status ? { apiStatus: status } : {}),
       title: cancelled ? (lang === "ar" ? `${label} · ملغي` : `${label} · Cancelled`) : label,
       date: formatOrderDate(item.createdAtUtc, lang),
       description: id.startsWith("#") ? id : `#${id}`,

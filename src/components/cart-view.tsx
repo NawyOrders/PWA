@@ -5,6 +5,7 @@ import Link from "next/link";
 import { bypassImageOptimizer } from "@/lib/tenant-menu";
 import { AlertTriangle, Minus, Plus } from "lucide-react";
 import { useApp } from "@/components/providers";
+import { itemsLabel } from "@/lib/plural";
 import { CartSummary } from "@/components/cart-summary";
 import { CartDiscounts } from "@/components/cart-discounts";
 import { CheckoutShell, EmptyState, MobilePageHeader } from "@/components/ui";
@@ -127,7 +128,7 @@ export function CartView() {
         <>
           {/* How many, and the way back to the menu */}
           <section className="flex items-center justify-between gap-3">
-            <h2 className="text-sm font-extrabold">{t("طلبك ({count} أصناف)", { count })}</h2>
+            <h2 className="text-sm font-extrabold">{t("طلبك ({items})", { items: itemsLabel(count, t) })}</h2>
             <Link
               href="/categories"
               className="text-xs font-bold text-brand transition hover:text-brand-dark"

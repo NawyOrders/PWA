@@ -19,6 +19,8 @@ import {
 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useApp } from "@/components/providers";
+import { orderStatusLabel, orderStatusTone } from "@/lib/order-status";
+import { itemsLabel } from "@/lib/plural";
 import { LoadingIndicator } from "@/components/loading-indicator";
 import { MobilePageHeader } from "@/components/ui";
 import { formatPrice } from "@/lib/data";
@@ -28,24 +30,6 @@ import { orderApi } from "@/lib/tenant-orders";
 import type { CustomerOrderDetails, OrderStatus } from "@/lib/orders-types";
 
 // The order's own status, in the customer's words and the mock's tint
-const STATUS_LABEL: Record<OrderStatus, string> = {
-  New: "طلب جديد",
-  Accepted: "تم القبول",
-  Rejected: "مرفوض",
-  Preparing: "قيد التجهيز",
-  Ready: "جاهز للاستلام",
-  OutForDelivery: "في الطريق إليك",
-  Completed: "تم التوصيل",
-  CancelledByRestaurant: "ملغي من المطعم",
-  Closed: "مغلق",
-};
-
-const STATUS_TONE: Partial<Record<OrderStatus, string>> = {
-  Completed: "bg-success-soft text-success",
-  CancelledByRestaurant: "bg-pink-soft text-brand",
-  Rejected: "bg-pink-soft text-brand",
-};
-
 // createdAtLocal is the tenant's wall clock: print it, never re-zone it
 function localStamp(value: string | null | undefined, lang: "ar" | "en"): string {
   const raw = (value ?? "").slice(0, 16);
@@ -188,8 +172,8 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
 
   const bill = order.bill ?? null;
   const status = order.status;
-  const statusLabel = status ? STATUS_LABEL[status] ?? status : "";
-  const statusTone = (status && STATUS_TONE[status]) || "bg-cream-100 text-ink";
+  const statusLabel = orderStatusLabel(status) ?? "";
+  const statusTone = orderStatusTone(status);
   const restaurantName = localized(lang, order.restaurant?.nameAr, order.restaurant?.nameEn);
   const logo = safeImageUrl(order.restaurant?.logoUrl);
   const destination = order.destination;
@@ -277,7 +261,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-sm font-extrabold">{t("ملخص الوجبات والطلبات")}</h2>
               <span className="text-[11px] text-muted">
-                {t("{count} أصناف", { count: order.totalItemsQuantity })}
+                {itemsLabel(order.totalItemsQuantity, t)}
               </span>
             </div>
             <ul className="mt-3 divide-y divide-line">

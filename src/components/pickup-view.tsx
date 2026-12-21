@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bike, MapPin, PackageCheck } from "lucide-react";
 import { useApp } from "@/components/providers";
+import { itemsLabel } from "@/lib/plural";
 import { CheckoutShell, Button } from "@/components/ui";
 import { formatPrice } from "@/lib/data";
 import { branchHoursLabel } from "@/lib/branding";
@@ -140,7 +141,7 @@ export function PickupView() {
           <section className="card p-4 sm:p-5">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-sm font-extrabold sm:text-base">{t("ملخص الطلب")}</h2>
-              <span className="text-[11px] text-muted">{count} {t("أصناف")}</span>
+              <span className="text-[11px] text-muted">{itemsLabel(count, t)}</span>
             </div>
             <dl className="mt-4 space-y-3 text-xs sm:text-sm">
               <div className="flex items-center justify-between gap-4">

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { ArrowLeft, Star, Tag } from "lucide-react";
 import { useApp } from "@/components/providers";
+import { itemsLabel } from "@/lib/plural";
 import { formatPrice } from "@/lib/data";
 import { LoyaltyCheckout } from "@/components/loyalty-checkout";
 
@@ -83,7 +84,7 @@ export function CartSummary({
     <div className={`card p-5 ${className}`}>
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-extrabold">{t("ملخص الطلب")}</h2>
-        <span className="text-[11px] text-muted">{count} {t("أصناف")}</span>
+        <span className="text-[11px] text-muted">{itemsLabel(count, t)}</span>
       </div>
 
       {showItems ? (
@@ -160,7 +161,7 @@ export function CartSummary({
 
       <dl className="mt-5 space-y-3.5 border-t border-line pt-5 text-sm">
         <div className="flex items-center justify-between gap-4">
-          <dt className="text-muted">{t("المجموع الفرعي ({count} أصناف)", { count })}</dt>
+          <dt className="text-muted">{t("المجموع الفرعي ({items})", { items: itemsLabel(count, t) })}</dt>
           <dd className="font-bold">{formatPrice(checkoutTotals.originalSubTotal)} {t("جنيه")}</dd>
         </div>
         {checkoutTotals.offerDiscountAmount > 0 ? (

@@ -82,11 +82,8 @@ export function OrderProofUploadView({ orderRef }: { orderRef: string }) {
     }
   };
 
-  const displayOrderNumber = matchedOrder
-    ? lang === "ar"
-      ? toArabicDigits(matchedOrder.id)
-      : matchedOrder.id
-    : null;
+  // An order number is a Latin identifier: print it as-is, isolated from the RTL line
+  const displayOrderNumber = matchedOrder ? matchedOrder.id : null;
 
   return (
     <div className="pb-10">

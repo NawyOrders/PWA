@@ -62,7 +62,7 @@ export function TransactionRow({ tx }: { tx: LoyaltyTransaction }) {
         <span className="block truncate text-sm font-extrabold">{localized(lang, tx.titleAr, tx.titleEn)}</span>
         <span className="mt-0.5 block text-[11px] text-muted">
           {formatStamp(tx, lang)}
-          {tx.orderNumber ? ` · #${tx.orderNumber}` : ""}
+          {tx.orderNumber ? <> · <bdi dir="ltr">#{tx.orderNumber}</bdi></> : ""}
           {" · "}
           {t("الرصيد {points}", { points: tx.balanceAfter })}
         </span>
