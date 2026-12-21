@@ -109,7 +109,7 @@ export function CategoriesView() {
                     <Image
                       src={item.image}
                       unoptimized={bypassImageOptimizer(item.image)}
-                      alt={t(item.name)}
+                      alt=""
                       fill
                       sizes="48px"
                       className="object-cover transition-transform duration-500 group-hover:scale-110"
@@ -147,7 +147,7 @@ export function CategoriesView() {
                     <Image
                       src={item.image}
                       unoptimized={bypassImageOptimizer(item.image)}
-                      alt={t(item.name)}
+                      alt=""
                       fill
                       sizes="48px"
                       className="object-cover transition-transform duration-500 group-hover:scale-110"
