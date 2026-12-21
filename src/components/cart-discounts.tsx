@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BadgePercent, Ticket } from "lucide-react";
 import { useApp } from "@/components/providers";
 import { authTransport } from "@/lib/api";
@@ -97,6 +97,10 @@ export function CartDiscounts() {
   const [dashboardFailed, setDashboardFailed] = useState(false);
   const [loyaltyError, setLoyaltyError] = useState("");
   const [redeeming, setRedeeming] = useState(false);
+  const [retryTick, setRetryTick] = useState(0);
+  // One load per customer, not one per render: authFetch changes identity, and
+  // without this guard every render cancelled the in-flight dashboard request.
+  const loadedFor = useRef<string | null>(null);
 
   const active = loyaltyEnabled && loggedIn;
   const sessionReady = authTransport() !== "live" || sessionStatus === "active";
@@ -113,6 +117,9 @@ export function CartDiscounts() {
       return;
     }
     if (!sessionReady) return;
+    const key = `${customer?.customerId ?? "anon"}:${retryTick}`;
+    if (loadedFor.current === key) return;
+    loadedFor.current = key;
     let stale = false;
     setDashboardFailed(false);
     Promise.allSettled([
@@ -124,7 +131,10 @@ export function CartDiscounts() {
       const loadedDash = dashRes.status === "fulfilled" ? dashRes.value : null;
       setVouchers(loadedVouchers);
       setDashboard(loadedDash);
-      setDashboardFailed(dashRes.status === "rejected" || !loadedDash);
+      const failedNow = dashRes.status === "rejected" || !loadedDash;
+      setDashboardFailed(failedNow);
+      // A failed load may retry when the session settles
+      if (failedNow) loadedFor.current = null;
       if (loadedDash?.rewards && loadedDash.rewards.length > 0) {
         setRewardsList(loadedDash.rewards);
       } else {
@@ -139,7 +149,7 @@ export function CartDiscounts() {
     return () => {
       stale = true;
     };
-  }, [active, sessionReady, customer?.customerId, authFetch]);
+  }, [active, sessionReady, customer?.customerId, authFetch, retryTick]);
 
   const cartItems = useMemo(
     () =>
@@ -391,9 +401,19 @@ export function CartDiscounts() {
             {t("ما ينفعش تستخدم نقاط مع كود خصم في نفس الطلب")}
           </p>
         ) : active && !suggestedSpec && dashboardFailed ? (
-          <p className="rounded-2xl border border-line bg-cream-50 px-3.5 py-2.5 text-[12px] font-semibold text-muted">
-            {t("مش قادرين نجيب نقاطك دلوقتي، جرّب تحدّث الصفحة")}
-          </p>
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-cream-50 px-3.5 py-2.5 text-[12px] font-semibold text-muted">
+            <span>{t("مش قادرين نجيب نقاطك دلوقتي، جرّب تحدّث الصفحة")}</span>
+            <button
+              type="button"
+              onClick={() => {
+                loadedFor.current = null;
+                setRetryTick((tick) => tick + 1);
+              }}
+              className="shrink-0 rounded-xl bg-white px-3 py-1.5 text-[11px] font-extrabold text-brand shadow-soft"
+            >
+              {t("جرّب تاني")}
+            </button>
+          </div>
         ) : active && !suggestedSpec && dashboard ? (
           <p className="rounded-2xl border border-line bg-cream-50 px-3.5 py-2.5 text-[12px] font-semibold text-muted">
             {dashboard.nextRewardProgress &&

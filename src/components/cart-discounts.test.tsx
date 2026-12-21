@@ -179,6 +179,36 @@ describe("CartDiscounts — using points from the cart", () => {
     expect(use).toBeDisabled();
   });
 
+  it("updates to the disabled shortfall row when the dashboard lands after the cart mounts", async () => {
+    let release: (value: Response) => void = () => {};
+    const slow = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    const fetch = vi.fn(async (path: string) => {
+      if (path.includes("/loyalty/dashboard")) return slow;
+      if (path.includes("/loyalty/redemptions")) return json([]);
+      return json({ items: [], hasMore: false, nextCursor: null });
+    });
+    context({ authFetch: fetch });
+    render(<CartDiscounts />);
+
+    // Nothing is offered while the balance is unknown
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: "استخدام" })).not.toBeInTheDocument();
+
+    release(
+      json(
+        dashboard({
+          currentPointsBalance: 340,
+          rewards: [reward({ pointsCost: 600, pointsNeeded: 260, isUnlocked: true })],
+        }),
+      ),
+    );
+
+    expect(await screen.findByText(/ناقصك 260 نقطة/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "استخدام" })).toBeDisabled();
+  });
+
   it("treats an unknown balance as unusable instead of assuming it is enough", async () => {
     context({
       authFetch: loyaltyFetch({ dashboardBody: dashboard(), dashboardRejects: true }),
