@@ -19,6 +19,8 @@ import {
 } from "@/lib/chatbot-api";
 import {
   CHAT_HEAD_STORAGE_KEY,
+  chatSheetHeight,
+  chatSheetTop,
   clampPosition,
   readStoredPosition,
   snapToEdge,
@@ -118,9 +120,12 @@ export function ChatbotWidget() {
     const measure = () => {
       const isWide = window.matchMedia("(min-width: 1024px)").matches;
       const insets = readSafeAreaInsets();
+      // The visual viewport is what the customer can actually see: it shrinks
+      // when the keyboard opens, and that is the box the sheet must fit in
+      const visual = window.visualViewport;
       const next: ChatHeadViewport = {
-        width: window.innerWidth,
-        height: window.innerHeight,
+        width: Math.round(visual?.width ?? window.innerWidth),
+        height: Math.round(visual?.height ?? window.innerHeight),
         safeTop: insets.top,
         safeBottom: insets.bottom,
         bottomInset: isWide ? BOTTOM_INSET_WIDE : BOTTOM_INSET,
@@ -140,7 +145,15 @@ export function ChatbotWidget() {
 
     measure();
     window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
+    window.addEventListener("orientationchange", measure);
+    window.visualViewport?.addEventListener("resize", measure);
+    window.visualViewport?.addEventListener("scroll", measure);
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("orientationchange", measure);
+      window.visualViewport?.removeEventListener("resize", measure);
+      window.visualViewport?.removeEventListener("scroll", measure);
+    };
   }, []);
 
   useEffect(() => {
@@ -313,8 +326,12 @@ export function ChatbotWidget() {
     drag.moved = true;
     movedRef.current = true;
     setDragPoint({
-      left: clamp(drag.originLeft + dx, 0, Math.max(0, viewport.width - LAUNCHER_SIZE)),
-      top: clamp(drag.originTop + dy, 0, Math.max(0, viewport.height - LAUNCHER_SIZE)),
+      left: clamp(drag.originLeft + dx, EDGE_MARGIN / 2, Math.max(0, viewport.width - LAUNCHER_SIZE - EDGE_MARGIN / 2)),
+      top: clamp(
+        drag.originTop + dy,
+        viewport.safeTop + EDGE_MARGIN / 2,
+        Math.max(0, viewport.height - LAUNCHER_SIZE - viewport.safeBottom - EDGE_MARGIN / 2),
+      ),
     });
   }
 
@@ -423,12 +440,14 @@ export function ChatbotWidget() {
     ? {
         left: dragPoint?.left ?? restLeft ?? EDGE_MARGIN,
         top: dragPoint?.top ?? restTop ?? 0,
-        touchAction: pointerActive ? "none" : "manipulation",
+        // The head owns the gesture: without this the browser pans the page and
+        // cancels the pointer stream, which is why touch drag never worked
+        touchAction: "none",
       }
     : {
         bottom: `calc(${BOTTOM_INSET}px + env(safe-area-inset-bottom))`,
         insetInlineEnd: EDGE_MARGIN,
-        touchAction: pointerActive ? "none" : "manipulation",
+        touchAction: "none",
       };
 
   const launcherAtRight = placed ? (position.edge === "start") === rtl : rtl;
@@ -443,19 +462,14 @@ export function ChatbotWidget() {
             maxHeight: "min(560px, calc(100vh - 48px))",
             ...(launcherAtRight ? { left: 24 } : { right: 24 }),
           }
-        : launcherOnLowerHalf
-          ? {
-              left: NARROW_MARGIN,
-              right: NARROW_MARGIN,
-              top: Math.min(position.y + LAUNCHER_SIZE + PANEL_GAP, viewport.height - 160),
-              bottom: NARROW_MARGIN,
-            }
-          : {
-              left: NARROW_MARGIN,
-              right: NARROW_MARGIN,
-              top: NARROW_MARGIN,
-              bottom: Math.min(viewport.height - position.y + PANEL_GAP, viewport.height - 160),
-            };
+        : {
+            // A bottom sheet inside the visual viewport: the composer stays
+            // above the keyboard because the height follows the viewport
+            left: NARROW_MARGIN,
+            right: NARROW_MARGIN,
+            top: chatSheetTop(viewport.height),
+            height: chatSheetHeight(viewport.height),
+          };
 
   const restaurantName = branding?.nameAr?.trim() || t("مطعمنا");
   const greeting = t("أهلاً، أنا سيرفو، مساعدك في {name}", { name: restaurantName });
@@ -493,7 +507,7 @@ export function ChatbotWidget() {
         <section
           role="dialog"
           aria-label={t("المساعد الذكي")}
-          className="fixed z-50 flex flex-col overflow-hidden rounded-[24px] border border-line bg-cream-50 shadow-pop"
+          className="fixed z-[60] flex flex-col overflow-hidden rounded-[24px] border border-line bg-cream-50 shadow-pop"
           style={panelStyle}
         >
           <header className="flex items-center gap-3 border-b border-line bg-white px-4 py-3">
@@ -584,7 +598,7 @@ export function ChatbotWidget() {
 
           <form
             onSubmit={onSubmit}
-            className="flex items-center gap-2 border-t border-line bg-white p-2.5"
+            className="flex items-center gap-2 border-t border-line bg-white p-2.5 pb-[max(10px,env(safe-area-inset-bottom))]"
           >
             <input
               ref={inputRef}
