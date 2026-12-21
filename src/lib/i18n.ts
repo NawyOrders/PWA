@@ -270,6 +270,7 @@ const en: Record<string, string> = {
   "قيد المراجعة": "Under review",
   "تم القبول": "Accepted",
   "طلب جديد": "New order",
+  "لو الطلب اتأخر أكتر من 15 دقيقة، كلمنا وهنتدخل فوراً.": "If the order runs more than 15 minutes late, call us and we will step in.",
   "ملغي من المطعم": "Cancelled by the restaurant",
   "مغلق": "Closed",
   "الخصم": "Discount",
