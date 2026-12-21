@@ -49,7 +49,8 @@ describe("OrdersView", () => {
     for (const link of details) {
       expect(link.getAttribute("href")).toMatch(/^\/orders\/[^/]+$/);
     }
-    expect(screen.getByRole("link", { name: /تتبع الطلب/ })).toHaveAttribute("href", "/orders/10248");
+    // tracking has its own route now, not the details page
+expect(screen.getByRole("link", { name: /تتبع الطلب/ })).toHaveAttribute("href", "/orders/10248/tracking?from=orders");
   });
 
   it("keeps reorder as its own action that does not navigate to the order page", async () => {

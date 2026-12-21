@@ -488,6 +488,20 @@ export type MyOrdersResponse = {
   hasNextPage: boolean;
 };
 
+export type TrackingItem = {
+  orderItemId: string;
+  menuItemId: string;
+  itemSizeId: string | null;
+  itemName: string | null;
+  sizeName: string | null;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+  imageUrl: string | null;
+  subtitleAr: string | null;
+  subtitleEn: string | null;
+};
+
 export type TrackingStep = {
   stepNumber: number;
   key: string | null;
@@ -555,6 +569,7 @@ export type CustomerOrderTracking = {
   estimatedArrivalLatestAtUtc: string | null;
   remainingMinutes: number | null;
   mapRoute: TrackingMapRoute | null;
+  items: TrackingItem[];
   steps: TrackingStep[];
   itemsSummaryAr: string | null;
   itemsSummaryEn: string | null;
