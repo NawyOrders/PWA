@@ -3,7 +3,6 @@
 import Image from "next/image";
 import { bypassImageOptimizer } from "@/lib/tenant-menu";
 import Link from "next/link";
-import { useState } from "react";
 import { ChevronLeft, ReceiptText, RotateCcw, Truck, UploadCloud } from "lucide-react";
 import { useApp } from "@/components/providers";
 import { formatPrice, paymentMethodLabels, productsById, toArabicDigits, user, type Order } from "@/lib/data";
@@ -11,7 +10,6 @@ import { apiConfigured } from "@/lib/api";
 
 export function OrdersView() {
   const { addItem, productById, toast, t, lang, orders } = useApp();
-  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const current = orders.filter((order) => order.status === "preparing");
   const previous = orders.filter((order) => order.status === "delivered");
@@ -41,7 +39,6 @@ export function OrdersView() {
   const renderOrder = (order: Order, index: number) => {
     const key = `${order.id}-${index}`;
     const isCurrent = order.status === "preparing";
-    const expanded = expandedId === key;
 
     return (
       <article key={key} className="rounded-[26px] bg-white p-4 shadow-soft transition duration-300 hover:shadow-pop lg:p-5">
@@ -94,41 +91,18 @@ export function OrdersView() {
           </p>
         ) : null}
 
-        {expanded ? (
-          <div className="motion-rise mt-3 space-y-1.5 rounded-2xl bg-[#fbf4ec] px-4 py-3.5 text-[11px] leading-6 text-muted">
-            <p>
-              <span className="font-bold text-ink">{t("الأصناف: ")}</span>
-              {order.items?.length
-                ? order.items.map((item) => `${item.qty} × ${t(item.name)}`).join(lang === "ar" ? "، " : ", ")
-                : t(order.description)}
-            </p>
-            <p>
-              <span className="font-bold text-ink">{t("طريقة الدفع: ")}</span>
-              {order.paymentMethod ? t(paymentMethodLabels[order.paymentMethod]) : t("غير محدد")}
-            </p>
-            <p>
-              <span className="font-bold text-ink">
-                {t(order.fulfilment === "pickup" ? "الاستلام من: " : "العنوان: ")}
-              </span>
-              {order.address ? t(order.address) : t(user.address)}
-            </p>
-          </div>
-        ) : null}
-
         <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-4">
           <span className="whitespace-nowrap text-base font-extrabold">
             {display(formatPrice(order.total))} <span className="text-xs font-bold">{t("ج.م")}</span>
           </span>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setExpandedId(expanded ? null : key)}
-              aria-expanded={expanded}
+            <Link
+              href={`/orders/${encodeURIComponent(order.id)}`}
               className="flex h-9 items-center gap-1.5 rounded-full px-2 text-[11px] font-bold text-ink/70 transition hover:text-brand"
             >
               {t("التفاصيل")}
               <ReceiptText className="size-4" strokeWidth={1.7} />
-            </button>
+            </Link>
             {isCurrent ? (
               <Link
                 href={`/orders/${order.id}`}

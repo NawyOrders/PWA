@@ -40,10 +40,23 @@ describe("OrdersView", () => {
     expect(screen.queryByRole("link", { name: /العودة للملف الشخصي/ })).not.toBeInTheDocument();
   });
 
-  it("keeps order tracking and reorder actions reachable", async () => {
+  it("gives every order a details link to its own page, and keeps tracking on the current one", async () => {
     renderApp(<OrdersView />);
 
-    expect(await screen.findByRole("link", { name: /تتبع الطلب/ })).toHaveAttribute("href", "/orders/10248");
-    expect(screen.getAllByRole("button", { name: /اطلب تاني/ }).length).toBeGreaterThan(0);
+    const details = await screen.findAllByRole("link", { name: /التفاصيل/ });
+    expect(details.length).toBeGreaterThan(1);
+    for (const link of details) {
+      expect(link.getAttribute("href")).toMatch(/^\/orders\/[^/]+$/);
+    }
+    expect(screen.getByRole("link", { name: /تتبع الطلب/ })).toHaveAttribute("href", "/orders/10248");
+  });
+
+  it("keeps reorder as its own action that does not navigate to the order page", async () => {
+    renderApp(<OrdersView />);
+
+    const reorder = (await screen.findAllByRole("button", { name: /اطلب تاني/ }))[0];
+    expect(reorder).toBeInTheDocument();
+    expect(reorder.closest("a")).toBeNull();
+    expect(reorder.getAttribute("aria-expanded")).toBeNull();
   });
 });
