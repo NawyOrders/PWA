@@ -191,7 +191,7 @@ export function HomeView({ seed }: { seed?: HomeSeed | null }) {
                     <Image
                       src={category.image}
                       unoptimized={bypassImageOptimizer(category.image)}
-                      alt={t(category.name)}
+                      alt=""
                       fill
                       sizes="48px"
                       className="object-cover transition-transform duration-500 group-hover:scale-110"
@@ -226,7 +226,7 @@ export function HomeView({ seed }: { seed?: HomeSeed | null }) {
                     <Image
                       src={category.image}
                       unoptimized={bypassImageOptimizer(category.image)}
-                      alt={t(category.name)}
+                      alt=""
                       fill
                       sizes="(max-width: 767px) 40px, (max-width: 1023px) 44px, 48px"
                       className="object-cover transition-transform duration-500 group-hover:scale-110"
