@@ -338,7 +338,7 @@ export function LoyaltyView() {
                       {localized(lang, next.targetTitleAr, next.targetTitleEn)}
                     </p>
                   </div>
-                ) : next && next.allRewardsUnlocked ? (
+                ) : next && next.allRewardsUnlocked && dashboard.rewards.length > 0 ? (
                   <p className="relative mt-4 flex items-center gap-2 rounded-2xl bg-white/15 px-3 py-2 text-[11px] font-extrabold">
                     <Sparkles className="size-4" />
                     {t("فتحت كل المكافآت المتاحة")}
