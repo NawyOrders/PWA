@@ -198,7 +198,12 @@ type AppContextValue = {
   profile: Profile;
   updateProfile: (patch: Partial<Profile>) => void;
   // Persists the profile against the tenant API when a live session exists
-  completeProfile: (input: { name: string; email?: string }) => Promise<void>;
+  /** Saves the name (and optional email/referral) and makes it the signed-in customer everywhere. */
+  completeProfile: (input: {
+    name: string;
+    email?: string;
+    referralCode?: string | null;
+  }) => Promise<void>;
   favorites: string[];
   isFavorite: (id: string) => boolean;
   toggleFavorite: (id: string) => void;
@@ -228,7 +233,8 @@ type AppContextValue = {
   // Branches the pickup flow can choose between
   branches: StoreBranch[];
   addresses: SavedAddress[];
-  addAddress: (address: SavedAddress) => void;
+  /** Resolves with the address the tenant accepted, or null when the save failed. */
+  addAddress: (address: SavedAddress) => Promise<SavedAddress | null>;
   removeAddress: (id: string) => void;
   selectedAddressId: string | null;
   selectAddress: (id: string | null) => void;
@@ -1490,9 +1496,10 @@ export function AppProvider({
   );
 
   const completeProfile = useCallback(
-    async (input: { name: string; email?: string }) => {
+    async (input: { name: string; email?: string; referralCode?: string | null }) => {
       const name = input.name.trim();
       const email = (input.email ?? "").trim();
+      const referralCode = input.referralCode?.trim() || null;
 
       // The demo path has no server row, so the stored profile is the record.
       if (authTransport() !== "live" || !customer) {
@@ -1509,7 +1516,7 @@ export function AppProvider({
         firstName,
         lastName,
         email,
-        referralCode: loyaltyEnabled ? pendingReferralCode() : null,
+        referralCode: loyaltyEnabled ? (referralCode ?? pendingReferralCode()) : null,
       });
       clearPendingReferral();
 
@@ -1656,9 +1663,9 @@ export function AppProvider({
   ]);
 
   const addAddress = useCallback(
-    (address: SavedAddress) => {
+    async (address: SavedAddress): Promise<SavedAddress | null> => {
       if (authTransport() === "live" && customer) {
-        void addressApi
+        return addressApi
           .create(authFetch, {
             placeType:
               address.placeType ??
@@ -1695,14 +1702,17 @@ export function AppProvider({
               ...current.filter((item) => item.id !== created.id),
             ]);
             setSelectedAddressId(created.id);
+            return created;
           })
-          .catch(() =>
+          .catch(() => {
+            // The caller decides where the customer goes next; a refused save
+            // must not read as a saved address.
             toast(
               t("تعذر حفظ العنوان. تحقق من البيانات وحاول مرة أخرى"),
               "error",
-            ),
-          );
-        return;
+            );
+            return null;
+          });
       }
       setAddresses((current) => {
         const withoutDuplicate = current.filter(
@@ -1712,6 +1722,7 @@ export function AppProvider({
       });
       setSelectedAddressId(address.id);
       toast(t("تم حفظ العنوان بنجاح"), "info");
+      return address;
     },
     [
       toast,

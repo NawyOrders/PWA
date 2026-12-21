@@ -1233,7 +1233,7 @@ describe("AppProvider — auth and addresses", () => {
     expect(result.current.addresses).toHaveLength(savedAddresses.length);
     expect(result.current.selectedAddressId).toBe(savedAddresses[0].id);
 
-    act(() =>
+    await act(async () =>
       result.current.addAddress({
         id: "home",
         title: "المنزل الجديد",
@@ -1248,7 +1248,7 @@ describe("AppProvider — auth and addresses", () => {
     expect(result.current.addresses.at(-1)?.title).toBe("المنزل الجديد");
     expect(result.current.selectedAddressId).toBe("home");
 
-    act(() =>
+    await act(async () =>
       result.current.addAddress({
         id: "gym",
         title: "الجيم",
@@ -1824,6 +1824,22 @@ describe("AppProvider — tenant API session and branding", () => {
     const { result } = await app();
     expect(result.current.profile.name).toBe("اسمي الجديد");
     expect(result.current.profile.email).toBe("me@example.com");
+  });
+
+  it("makes a completed profile the name the whole app reads", async () => {
+    // A brand-new registration types its name on the register screen; that save
+    // must replace whatever the device held, not leave the previous name on screen
+    const { result } = await app();
+    await act(async () => {
+      await result.current.completeProfile({ name: "منى سالم", email: "mona@example.com" });
+    });
+
+    expect(result.current.profile.name).toBe("منى سالم");
+    expect(result.current.profile.email).toBe("mona@example.com");
+    await waitFor(() => {
+      const stored = JSON.parse(localStorage.getItem(storageKeys.profile)!);
+      expect(stored.name).toBe("منى سالم");
+    });
   });
 
   it("replaces the account when a different customer signs in on this device", async () => {
