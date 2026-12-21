@@ -357,7 +357,8 @@ export function PaymentView() {
         }
         aside={
           <CartSummary
-            showItems
+            showCoupon={false}
+            showLoyalty={false}
             delivery={fulfilment === "delivery"}
             ctaLabel="تأكيد الطلب"
             ctaDisabled={submitting}

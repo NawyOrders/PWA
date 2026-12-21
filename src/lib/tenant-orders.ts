@@ -1,9 +1,63 @@
-import type { Order, PaymentMethodId } from "@/lib/data";
+import type { Order } from "@/lib/data";
 import type { AuthFetch } from "@/lib/session";
 import { TenantApiError, tenantRequest } from "@/lib/tenant-menu";
+import {
+  fulfilmentOf,
+  isTerminalOrderStatus,
+  normalizeFulfilmentType,
+  normalizeOrderStatus,
+  normalizePaymentMethod,
+  normalizePaymentStatus,
+  paymentMethodIdOf,
+  type CouponValidationRequest,
+  type CouponValidationResponse,
+  type CustomerOrderDetails,
+  type CustomerOrderListItem,
+  type CustomerOrderTracking,
+  type DeliveryFeeEstimate,
+  type MyOrdersQuery,
+  type MyOrdersResponse,
+  type PaymentProofCompleteRequest,
+  type PaymentProofEligibility,
+  type PaymentProofUploadRequest,
+  type PaymentProofUploadTarget,
+  type PlaceOrderRequest,
+  type PlaceOrderResponse,
+  type PreviewOrderRequest,
+  type PreviewOrderResponse,
+  type ReorderPreview,
+  type StorefrontPaymentMethodOption,
+} from "@/lib/orders-types";
 
 // Orders: the tenant owns the order, so the storefront writes it and reads it
-// back instead of keeping a private list in the browser
+// back instead of keeping a private list in the browser.
+//
+// The contract lives in orders-types.ts; this module is the only place that
+// knows the paths, verbs and headers the guide requires.
+
+export type {
+  CheckoutArrivalEta,
+  CheckoutLineItem,
+  CheckoutLoyaltyPoints,
+  CouponValidationRequest,
+  CouponValidationResponse,
+  CustomerOrderDetails,
+  CustomerOrderListItem,
+  CustomerOrderTracking,
+  DeliveryFeeEstimate,
+  MyOrdersQuery,
+  MyOrdersResponse,
+  OrderItemInput,
+  PaymentProofEligibility,
+  PaymentProofUploadRequest,
+  PaymentProofUploadTarget,
+  PlaceOrderRequest,
+  PlaceOrderResponse,
+  PreviewOrderRequest,
+  PreviewOrderResponse,
+  ReorderPreview,
+  StorefrontPaymentMethodOption,
+} from "@/lib/orders-types";
 
 /** One cart line, in the ids the tenant's menu actually uses. */
 export type PlaceOrderLine = {
@@ -13,57 +67,18 @@ export type PlaceOrderLine = {
   addOnIds?: string[];
 };
 
-export type PlaceOrderPayload = {
-  branchId: string | null;
-  /** 0 = delivery, 1 = pickup, matching the admin dashboard's mapping. */
-  fulfilmentType: number;
-  address: string | null;
-  latitude?: number | null;
-  longitude?: number | null;
-  items: PlaceOrderLine[];
-  customerNotes: string | null;
-  paymentMethod: string;
-  couponCode: string | null;
-  rewardRedemptionId?: string;
-};
+export type PlaceOrderPayload = PlaceOrderRequest;
 
 // POST /api/v1/orders, the tenant's own answer, including its totals
-export type PlacedOrder = {
-  orderNumber?: string | null;
-  status?: string | null;
-  fulfilmentType?: number | null;
-  branchId?: string | null;
-  address?: string | null;
-  subTotal?: number | null;
-  deliveryFee?: number | null;
-  discountAmount?: number | null;
-  total?: number | null;
-};
+export type PlacedOrder = PlaceOrderResponse;
 
 // GET /api/v1/orders/my-orders item
-export type CustomerOrderDto = {
-  orderId: string;
-  orderNumber?: string | null;
-  status: number;
-  fulfilmentType: number;
-  branchId: string;
-  total: number;
-  deliveryFee: number;
-  paymentMethod?: number | null;
-  paymentStatus?: number | null;
-  createdAtUtc: string;
-};
+export type CustomerOrderDto = CustomerOrderListItem;
 
 // POST /payment-proof/upload-url answer: where to PUT the receipt image
-export type ProofUploadTarget = {
-  objectKey?: string | null;
-  uploadUrl?: string | null;
-  expiresAtUtc?: string | null;
-  contentType?: string | null;
-  maximumSizeBytes?: number | null;
-};
+export type ProofUploadTarget = PaymentProofUploadTarget;
 
-type Paged<T> = {
+export type Paged<T> = {
   items: T[] | null;
   totalCount: number;
   page: number;
@@ -71,19 +86,204 @@ type Paged<T> = {
   totalPages: number;
 };
 
-// Order status codes, from the tenant API reference: 0 New, 1 Accepted, 2 Rejected
-const FINISHED_STATUSES = new Set([5, 6, 8]);
-const CANCELLED_STATUSES = new Set([2, 7]);
-
-export function isFinishedStatus(code: number): boolean {
-  return FINISHED_STATUSES.has(code) || CANCELLED_STATUSES.has(code);
+function orderQuery(query: MyOrdersQuery = {}): string {
+  const params = new URLSearchParams();
+  if (query.fromDate) params.set("fromDate", query.fromDate);
+  if (query.toDate) params.set("toDate", query.toDate);
+  params.set("pageNumber", String(query.pageNumber ?? 1));
+  params.set("pageSize", String(query.pageSize ?? 20));
+  return `?${params.toString()}`;
 }
 
-function paymentMethodOf(code: number | null | undefined): PaymentMethodId | undefined {
-  if (code === 0) return "cash";
-  if (code === 1) return "instapay";
-  if (code === 2) return "wallet";
-  return undefined;
+function orderPath(orderId: string, suffix = ""): string {
+  return `/api/v1/orders/${encodeURIComponent(orderId)}${suffix}`;
+}
+
+// The receipt is HTML, so it cannot go through the JSON envelope unwrapper
+async function htmlRequest(
+  path: string,
+  authFetch: AuthFetch,
+): Promise<string> {
+  const response = await authFetch(path, {
+    headers: { Accept: "text/html, application/json" },
+  });
+  if (!response.ok) {
+    let errors: Record<string, string> | undefined;
+    try {
+      const body = (await response.json()) as { errors?: Record<string, string> } | null;
+      errors = body?.errors ?? undefined;
+    } catch {
+      errors = undefined;
+    }
+    throw new TenantApiError(response.status, errors);
+  }
+  return response.text();
+}
+
+export const orderApi = {
+  // GET /api/v1/delivery/fees?lat=&lng= (anonymous)
+  deliveryFee: (coords: { lat: number; lng: number }) =>
+    tenantRequest<DeliveryFeeEstimate>(
+      `/api/v1/delivery/fees?lat=${encodeURIComponent(String(coords.lat))}&lng=${encodeURIComponent(String(coords.lng))}`,
+    ),
+  // GET /api/v1/payment-methods (anonymous)
+  paymentMethods: () =>
+    tenantRequest<StorefrontPaymentMethodOption[]>("/api/v1/payment-methods"),
+  // POST /api/v1/orders/preview: the authoritative quote. No Idempotency-Key:
+  // it mutates nothing, and a key here would be wrong on the next cart edit.
+  previewQuote: (
+    body: PreviewOrderRequest,
+    authFetch: AuthFetch,
+    signal?: AbortSignal,
+  ) =>
+    tenantRequest<PreviewOrderResponse>(
+      "/api/v1/orders/preview",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        ...(signal ? { signal } : {}),
+      },
+      authFetch,
+    ),
+  // POST /api/v1/orders refuses a request without an Idempotency-Key header
+  place: (payload: PlaceOrderPayload, authFetch: AuthFetch, key: string) =>
+    tenantRequest<PlacedOrder>(
+      "/api/v1/orders",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": key,
+        },
+        body: JSON.stringify(payload),
+      },
+      authFetch,
+    ),
+  // GET /api/v1/orders/my-orders
+  myOrdersPage: (authFetch: AuthFetch, query: MyOrdersQuery = {}) =>
+    tenantRequest<MyOrdersResponse>(
+      `/api/v1/orders/my-orders${orderQuery(query)}`,
+      undefined,
+      authFetch,
+    ),
+  myOrders: (authFetch: AuthFetch, pageSize = 50) =>
+    orderApi
+      .myOrdersPage(authFetch, { pageNumber: 1, pageSize: Math.min(Math.max(pageSize, 1), 100) })
+      .then((page) => page.items ?? []),
+  // GET /api/v1/orders/{id}/tracking
+  tracking: (orderId: string, authFetch: AuthFetch) =>
+    tenantRequest<CustomerOrderTracking>(
+      orderPath(orderId, "/tracking"),
+      undefined,
+      authFetch,
+    ),
+  // GET /api/v1/orders/{id}
+  details: (orderId: string, authFetch: AuthFetch) =>
+    tenantRequest<CustomerOrderDetails>(orderPath(orderId), undefined, authFetch),
+  // GET /api/v1/orders/{id}/receipt?format=html: the invoice as HTML
+  receiptHtml: (orderId: string, authFetch: AuthFetch, format: "html" = "html") =>
+    htmlRequest(`${orderPath(orderId, "/receipt")}?format=${format}`, authFetch),
+  // GET /api/v1/orders/{id}/reorder
+  reorder: (orderId: string, authFetch: AuthFetch) =>
+    tenantRequest<ReorderPreview>(orderPath(orderId, "/reorder"), undefined, authFetch),
+  // GET /api/v1/orders/{id}/payment-proof/eligibility
+  proofEligibility: (
+    orderId: string,
+    authFetch: AuthFetch,
+    retryReason?: string,
+  ) =>
+    tenantRequest<PaymentProofEligibility>(
+      `${orderPath(orderId, "/payment-proof/eligibility")}${
+        retryReason ? `?retryReason=${encodeURIComponent(retryReason)}` : ""
+      }`,
+      undefined,
+      authFetch,
+    ),
+  proofUploadUrl: (
+    orderId: string,
+    body: PaymentProofUploadRequest,
+    authFetch: AuthFetch,
+  ) =>
+    tenantRequest<ProofUploadTarget>(
+      orderPath(orderId, "/payment-proof/upload-url"),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      },
+      authFetch,
+    ),
+  // POST /api/v1/orders/{id}/payment-proof/complete requires an Idempotency-Key header
+  proofComplete: (
+    orderId: string,
+    body: PaymentProofCompleteRequest,
+    authFetch: AuthFetch,
+    key: string = idempotencyKey(),
+  ) =>
+    tenantRequest<unknown>(
+      orderPath(orderId, "/payment-proof/complete"),
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": key,
+        },
+        body: JSON.stringify(body),
+      },
+      authFetch,
+    ),
+  // POST /api/v1/account/profile completes the profile POST /orders requires
+  completeProfile: (
+    body: { firstName?: string | null; lastName?: string | null; email?: string | null; referralCode?: string | null },
+    authFetch: AuthFetch,
+  ) =>
+    tenantRequest<unknown>(
+      "/api/v1/account/profile",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      },
+      authFetch,
+    ),
+};
+
+// POST /api/v1/coupons/validate, the server's own discount preview. Guests can
+// call it anonymously; a signed-in customer's token lets the server apply
+// per-customer caps and first-order-only rules.
+export const couponApi = {
+  validate: (
+    code: string,
+    subTotal: number,
+    deliveryFee: number,
+    options: { offerDiscountAmount?: number; authFetch?: AuthFetch } = {},
+  ) => {
+    const body: CouponValidationRequest = {
+      code,
+      subTotal,
+      deliveryFee,
+      ...(options.offerDiscountAmount !== undefined
+        ? { offerDiscountAmount: options.offerDiscountAmount }
+        : {}),
+    };
+    return tenantRequest<CouponValidationResponse>(
+      "/api/v1/coupons/validate",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      },
+      options.authFetch,
+    );
+  },
+};
+
+// A v4 uuid for one checkout attempt, with a fallback for older browsers
+export function idempotencyKey(): string {
+  const uuid = globalThis.crypto?.randomUUID;
+  if (typeof uuid === "function") return uuid.call(globalThis.crypto);
+  return `ab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
 function formatOrderDate(createdAtUtc: string, lang: "ar" | "en"): string {
@@ -99,12 +299,13 @@ function formatOrderDate(createdAtUtc: string, lang: "ar" | "en"): string {
 }
 
 // Maps the customer's server-side history into the rows the orders screen renders
-export function customerOrders(items: CustomerOrderDto[], lang: "ar" | "en"): Order[] {
+export function customerOrders(items: CustomerOrderListItem[], lang: "ar" | "en"): Order[] {
   return items.map((item) => {
     const id = item.orderNumber?.trim() || item.orderId.slice(0, 8);
-    const fulfilment = item.fulfilmentType === 1 ? "pickup" : "delivery";
+    const fulfilment = fulfilmentOf(item.fulfilmentType);
     const created = Date.parse(item.createdAtUtc);
-    const cancelled = CANCELLED_STATUSES.has(item.status);
+    const status = normalizeOrderStatus(item.status);
+    const cancelled = status === "Rejected" || status === "CancelledByRestaurant";
     const label =
       fulfilment === "pickup"
         ? lang === "ar"
@@ -116,37 +317,39 @@ export function customerOrders(items: CustomerOrderDto[], lang: "ar" | "en"): Or
     return {
       id,
       orderId: item.orderId,
-      status: isFinishedStatus(item.status) ? "delivered" : "preparing",
+      status: isTerminalOrderStatus(item.status) ? "delivered" : "preparing",
+      ...(status ? { apiStatus: status } : {}),
       title: cancelled ? (lang === "ar" ? `${label} · ملغي` : `${label} · Cancelled`) : label,
       date: formatOrderDate(item.createdAtUtc, lang),
-      description: `#${id}`,
+      description: id.startsWith("#") ? id : `#${id}`,
       total: item.total,
       image: "/images/burger.webp",
       items: [],
-      paymentMethod: paymentMethodOf(item.paymentMethod),
-      ...(typeof item.paymentStatus === "number" ? { paymentStatus: item.paymentStatus } : {}),
+      paymentMethod: paymentMethodIdOf(item.paymentMethod),
+      ...(item.paymentStatus ? { paymentStatus: paymentStatusCodeOf(item.paymentStatus) } : {}),
       fulfilment,
-      branchId: item.branchId,
+      branchId: item.branchId ?? undefined,
       createdAt: Number.isFinite(created) ? created : undefined,
     };
   });
 }
 
-// A v4 uuid for one checkout attempt, with a fallback for older browsers
-export function idempotencyKey(): string {
-  const uuid = globalThis.crypto?.randomUUID;
-  if (typeof uuid === "function") return uuid.call(globalThis.crypto);
-  return `ab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
-}
+// The local screens still speak the old payment-status codes
+export const PAYMENT_STATUS_CODES = {
+  CashDue: 0,
+  AwaitingProof: 1,
+  ProofSubmitted: 2,
+  PaymentConfirmed: 3,
+  ProofRejected: 4,
+  RefundRequired: 5,
+  Refunded: 6,
+  Voided: 7,
+} as const;
 
-// POST /api/v1/coupons/validate, the server's own discount preview
-export type CouponQuote = {
-  couponId?: string | null;
-  code: string;
-  totalDiscountAmount: number;
-  finalTotalPreview?: number | null;
-  endsAtUtc?: string | null;
-};
+function paymentStatusCodeOf(raw: string | null | undefined): number {
+  const status = normalizePaymentStatus(raw);
+  return status ? PAYMENT_STATUS_CODES[status] : 0;
+}
 
 // Why a coupon was refused, in the customer's words (Arabic source text)
 export function couponErrorMessage(error: unknown): string {
@@ -156,79 +359,69 @@ export function couponErrorMessage(error: unknown): string {
     if (keys.includes("Expired")) return "كود الخصم ده انتهت صلاحيته";
     if (keys.includes("NotStarted")) return "كود الخصم ده لسه ما بدأش";
     if (keys.includes("Inactive") || keys.includes("NotActive")) return "كود الخصم ده مش مفعّل دلوقتي";
-    if (keys.includes("Minimum") || keys.includes("MinOrder")) return "الطلب أقل من الحد الأدنى لكود الخصم ده";
-    if (keys.includes("Limit") || keys.includes("Usage") || keys.includes("Exhausted")) return "كود الخصم ده وصل للحد الأقصى للاستخدام";
+    if (keys.includes("Minimum") || keys.includes("MinOrder") || keys.includes("MinSubTotal"))
+      return "الطلب أقل من الحد الأدنى لكود الخصم ده";
+    if (keys.includes("Limit") || keys.includes("Usage") || keys.includes("Exhausted"))
+      return "كود الخصم ده وصل للحد الأقصى للاستخدام";
     if (keys.includes("FirstOrder")) return "كود الخصم ده للطلب الأول بس";
+    if (keys.includes("NotAllowedOnDiscountedOffers"))
+      return "كود الخصم ده ما ينفعش مع العروض المخفضة في السلة";
     if (error.status === 404) return "كود الخصم غير صحيح";
   }
   return "تعذر التحقق من كود الخصم، جرّب تاني";
 }
 
-export const couponApi = {
-  validate: (code: string, subTotal: number, deliveryFee: number) =>
-    tenantRequest<CouponQuote>("/api/v1/coupons/validate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code, subTotal, deliveryFee }),
-    }),
-};
+/** Why a loyalty voucher no longer fits the cart. */
+export function loyaltyErrorMessage(error: unknown): string {
+  if (error instanceof TenantApiError) {
+    const keys = Object.keys(error.errors ?? {}).join(" ");
+    if (keys.includes("CouponStackingNotAllowed"))
+      return "ما ينفعش تستخدم كود خصم وقسيمة نقاط مع بعض في نفس الطلب";
+    if (keys.includes("RewardTargetItemNotInOrder"))
+      return "القسيمة دي محتاجة صنف مش موجود في السلة";
+    if (keys.includes("MinOrderNotMet")) return "الطلب أقل من الحد الأدنى لاستخدام القسيمة";
+    if (keys.includes("NotFound")) return "القسيمة دي مش متاحة دلوقتي";
+  }
+  return "القسيمة دي ما ينفعش تتطبق على السلة الحالية";
+}
 
-export const orderApi = {
-  // POST /api/v1/orders refuses a request without an Idempotency-Key header
-  place: (payload: PlaceOrderPayload, authFetch: AuthFetch, key: string) =>
-    tenantRequest<PlacedOrder>(
-      "/api/v1/orders",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Idempotency-Key": key,
-        },
-        body: JSON.stringify(payload),
-      },
-      authFetch,
-    ),
-  myOrders: (authFetch: AuthFetch, pageSize = 50) =>
-    tenantRequest<Paged<CustomerOrderDto>>(
-      `/api/v1/orders/my-orders?pageNumber=1&pageSize=${Math.min(Math.max(pageSize, 1), 100)}`,
-      undefined,
-      authFetch,
-    ).then((page) => page.items ?? []),
-  proofUploadUrl: (
-    orderId: string,
-    body: { fileName: string; contentType: string; sizeBytes: number; retryReason?: string },
-    authFetch: AuthFetch,
-  ) =>
-    tenantRequest<ProofUploadTarget>(
-      `/api/v1/orders/${encodeURIComponent(orderId)}/payment-proof/upload-url`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      },
-      authFetch,
-    ),
-  // POST /api/v1/orders/{id}/payment-proof/complete requires an Idempotency-Key header
-  proofComplete: (
-    orderId: string,
-    objectKey: string,
-    authFetch: AuthFetch,
-    key: string = idempotencyKey(),
-    retryReason?: string,
-  ) =>
-    tenantRequest<unknown>(
-      `/api/v1/orders/${encodeURIComponent(orderId)}/payment-proof/complete`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Idempotency-Key": key,
-        },
-        body: JSON.stringify(retryReason ? { objectKey, retryReason } : { objectKey }),
-      },
-      authFetch,
-    ),
-};
+/**
+ * The guide's error matrix, as the customer reads it. `error` is whatever the
+ * transport threw (TenantApiError for an envelope, anything else for a network
+ * failure).
+ */
+export function checkoutErrorMessage(error: unknown): string {
+  if (!(error instanceof TenantApiError)) return "تعذر تحديث ملخص الطلب، جرّب تاني";
+  const key = Object.keys(error.errors ?? {})[0] ?? "";
+  if (key.startsWith("Coupon.")) return couponErrorMessage(error);
+  if (key.startsWith("Loyalty.")) return loyaltyErrorMessage(error);
+  if (key.includes("OutOfDeliveryRange") || key.includes("NoServingBranchAvailable"))
+    return "العنوان ده خارج نطاق التوصيل، اختار عنوان تاني أو استلم من الفرع";
+  if (key.includes("BranchClosed") || key.includes("BranchTemporarilyClosed"))
+    return "الفرع مقفول دلوقتي، جرّب تاني بعدين";
+  if (key.includes("ItemNotAvailableForBranch"))
+    return "في صنف في السلة خلص من الفرع، احذفه وكمّل";
+  if (key.includes("Idempotency.RequestInFlight")) return "طلبك بيتبعت، استنى لحظة";
+  if (error.status === 401) return "سجّل دخولك تاني عشان نكمّل";
+  if (error.status === 403) return "لازم تكمّل بيانات حسابك الأول";
+  if (error.status === 409) return "حصل تعارض في الطلب، حدّث الصفحة وجرّب تاني";
+  return "تعذر تحديث ملخص الطلب، جرّب تاني";
+}
+
+export function placeOrderErrorMessage(error: unknown): string {
+  if (error instanceof TenantApiError) {
+    const key = Object.keys(error.errors ?? {})[0] ?? "";
+    if (key.startsWith("Coupon.") || key.startsWith("Loyalty.")) return checkoutErrorMessage(error);
+    if (key.includes("OutOfDeliveryRange")) return checkoutErrorMessage(error);
+    if (key.includes("BranchClosed") || key.includes("BranchTemporarilyClosed"))
+      return "الفرع مقفول دلوقتي، جرّب تاني بعدين";
+    if (key.includes("ItemNotAvailableForBranch"))
+      return "في صنف في السلة خلص من الفرع، احذفه وكمّل";
+    if (error.status === 401) return "سجّل دخولك تاني عشان نكمّل";
+    if (error.status === 403) return "لازم تكمّل بيانات حسابك الأول";
+  }
+  return "تعذر إتمام الطلب، جرّب تاني";
+}
 
 export function proofErrorMessage(error: unknown): string {
   if (error instanceof Error) {
@@ -244,6 +437,12 @@ export function proofErrorMessage(error: unknown): string {
     const keys = Object.keys(error.errors ?? {}).join(" ");
     if (error.status === 422 && keys.includes("ContentType")) {
       return "صيغة الصورة غير مدعومة، ارفع صورة JPG أو PNG أو WebP.";
+    }
+    if (error.status === 422 && keys.includes("MaxAttemptsExceeded")) {
+      return "استنفدت عدد محاولات رفع الإثبات، اعمل طلب جديد.";
+    }
+    if (error.status === 422 && keys.includes("NotInSubmittableState")) {
+      return "الإيصال ده اترفع أو اتأكد بالفعل.";
     }
     if (error.status === 409) {
       return "الطلب ده ما ينفعش يترفعله إثبات دفع دلوقتي";
@@ -290,6 +489,7 @@ export async function uploadPaymentProof(
   if (target.maximumSizeBytes && file.size > target.maximumSizeBytes) {
     throw new Error("proof:too-large");
   }
+  // S3 checks the presigned signature: no Authorization header, no credentials
   const upload = await fetch(target.uploadUrl, {
     method: "PUT",
     headers: { "Content-Type": target.contentType ?? contentType },
@@ -298,9 +498,14 @@ export async function uploadPaymentProof(
   if (!upload.ok) throw new Error(`proof:upload-${upload.status}`);
   await orderApi.proofComplete(
     orderId,
-    target.objectKey,
+    {
+      objectKey: target.objectKey,
+      ...(options?.retryReason ? { retryReason: options.retryReason } : {}),
+    },
     authFetch,
     idempotencyKey(),
-    options?.retryReason,
   );
 }
+
+// Re-exported for the screens that only need to read a status name
+export { normalizeFulfilmentType, normalizeOrderStatus, normalizePaymentMethod };

@@ -410,6 +410,12 @@
 @layer leaflet {
   .leaflet-host {
     position: relative;
+    /* Leaflet's panes carry z-indexes up to 800 and are positioned, so the host
+       needs its own stacking context: without it the map paints over the navbar
+       and the chat launcher. isolation keeps every pane inside this box. */
+    z-index: 0;
+    isolation: isolate;
+    overflow: hidden;
     height: 100%;
     width: 100%;
     background-color: #f3eadf;

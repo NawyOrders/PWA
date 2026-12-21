@@ -85,3 +85,17 @@ export function readStoredPosition(
     y: Math.min(Math.max(record.y, 0), Math.max(0, viewportHeight)),
   };
 }
+
+/**
+ * Height of the mobile chat sheet: nearly the full visual viewport, with a
+ * small gap at the top, and never so tall that the composer leaves the screen.
+ */
+export function chatSheetHeight(viewportHeight: number, gap = 12, cap = 620): number {
+  const height = Number.isFinite(viewportHeight) ? Math.max(0, viewportHeight) : 0;
+  return Math.max(0, Math.min(height - gap * 2, cap));
+}
+
+/** Where the sheet starts, measured from the top of the visual viewport. */
+export function chatSheetTop(viewportHeight: number, gap = 12, cap = 620): number {
+  return Math.max(0, viewportHeight - chatSheetHeight(viewportHeight, gap, cap) - gap);
+}

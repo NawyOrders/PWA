@@ -76,6 +76,10 @@ export type LoyaltyTransaction = {
   titleEn: string;
   orderNumber: string | null;
   createdAtUtc: string;
+  /** The tenant's own wall-clock stamp: render it as-is, never through Date. */
+  createdAtLocal?: string | null;
+  referenceType?: string | null;
+  referenceId?: string | null;
 };
 
 type TierInfo = { code: string; nameAr: string; nameEn: string; minLifetimePoints: number; multiplier: number };
@@ -98,6 +102,7 @@ export type LoyaltyDashboard = {
     nextTier: TierInfo | null;
     pointsNeededForNextTier: number;
     progressPercentage: number;
+    lifetimePointsEarned?: number;
   } | null;
   nextRewardProgress: {
     targetTitleAr: string | null;
@@ -115,6 +120,10 @@ export type LoyaltyDashboard = {
     currentStreakCount: number;
     currentBadgeNameAr: string | null;
     currentBadgeNameEn: string | null;
+    longestStreakCount?: number | null;
+    freezeShieldsCount?: number | null;
+    currentMultiplier?: number | null;
+    currentWindowDeadlineUtc?: string | null;
     nextMilestone: { requiredStreak: number; ordersRemaining: number; bonusPoints: number } | null;
   } | null;
   recentTransactions: LoyaltyTransaction[];
@@ -165,8 +174,17 @@ function pageSize(value: number | undefined): number {
 }
 
 export const loyaltyApi = {
-  dashboard: (authFetch: AuthFetch) =>
-    tenantRequest<LoyaltyDashboard>("/api/v1/loyalty/dashboard", undefined, authFetch),
+  // 204 No Content means the tenant answered without a program body: treat it as
+  // "not available yet" so the caller shows the unknown-balance state and retries,
+  // instead of surfacing it as a hard failure.
+  dashboard: async (authFetch: AuthFetch) => {
+    try {
+      return await tenantRequest<LoyaltyDashboard>("/api/v1/loyalty/dashboard", undefined, authFetch);
+    } catch (error) {
+      if (error instanceof TenantApiError && error.status === 204) return null;
+      throw error;
+    }
+  },
 
   rewards: (authFetch: AuthFetch, cursor?: string | null, size?: number) => {
     const params = new URLSearchParams({ pageSize: String(pageSize(size)) });

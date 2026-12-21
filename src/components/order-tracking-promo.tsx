@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Navigation, X } from "lucide-react";
 import { useApp } from "@/components/providers";
 import type { Order } from "@/lib/data";
+import { orderTrackingHref } from "@/lib/order-links";
 
 function TrackingBannerContent({
   order,
@@ -40,7 +41,7 @@ function TrackingBannerContent({
         </p>
       </div>
       <Link
-        href={`/orders/${order.id}`}
+        href={orderTrackingHref(order, "orders")}
         dir={mobileArabic ? "rtl" : undefined}
         className={`motion-press inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-white px-3 text-xs font-extrabold text-brand shadow-sm transition hover:scale-105 hover:bg-cream-50 active:scale-[0.98] lg:h-9 lg:gap-1.5 lg:px-3 lg:text-[11px] ${
           mobileEnglish

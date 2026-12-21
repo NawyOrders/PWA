@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  chatSheetHeight,
+  chatSheetTop,
   clampPosition,
   defaultChatHeadPosition,
   readStoredPosition,
@@ -94,5 +96,20 @@ describe("readStoredPosition", () => {
   it("clamps a stale vertical position instead of trusting it", () => {
     expect(readStoredPosition(JSON.stringify({ edge: "end", y: -40 }), 800).y).toBe(0);
     expect(readStoredPosition(JSON.stringify({ edge: "end", y: 9000 }), 800).y).toBe(800);
+  });
+});
+
+describe("chatSheetHeight / chatSheetTop", () => {
+  it("fills the visual viewport with a small gap and never exceeds the cap", () => {
+    expect(chatSheetHeight(616)).toBe(592);
+    expect(chatSheetTop(616)).toBe(12);
+    expect(chatSheetHeight(2000)).toBe(620);
+    expect(chatSheetTop(2000)).toBe(1368);
+  });
+
+  it("survives a viewport smaller than the gap", () => {
+    expect(chatSheetHeight(10)).toBe(0);
+    expect(chatSheetTop(10)).toBe(0);
+    expect(chatSheetHeight(Number.NaN)).toBe(0);
   });
 });
