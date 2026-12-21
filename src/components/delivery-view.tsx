@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Bike, Clock3, MapPin, NotebookPen, Pencil, Phone, ShieldCheck } from "lucide-react";
 import { useApp } from "@/components/providers";
+import { itemsLabel } from "@/lib/plural";
 import { CartSummary } from "@/components/cart-summary";
 import { LocationPicker } from "@/components/location-picker";
 import { CheckoutShell } from "@/components/ui";
@@ -190,7 +191,7 @@ export function DeliveryView() {
             </span>
             <span className="flex items-center gap-2 text-muted">
               <Bike className="size-4 text-brand" />
-              {t("رسوم التوصيل")}: 30 {t("جنيه")} — {count} {t("أصناف")}
+              {t("رسوم التوصيل")}: 30 {t("جنيه")} — {itemsLabel(count, t)}
             </span>
           </div>
 

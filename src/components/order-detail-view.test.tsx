@@ -7,10 +7,11 @@ vi.mock("@/components/providers", async (original) => ({
   ...(await original<typeof import("@/components/providers")>()),
   useApp: () => ctx,
 }));
+const nav = vi.hoisted(() => ({ search: "" }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ back: vi.fn(), push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
   usePathname: () => "/orders/order-1",
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(nav.search),
 }));
 vi.mock("next/link", () => ({
   default: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => (
@@ -110,6 +111,7 @@ let payload: unknown = detail();
 
 beforeEach(() => {
   payload = detail();
+  nav.search = "";
   Object.assign(ctx, {
     authFetch: vi.fn(async (path: string) => (path.includes("/receipt") ? new Response("<html></html>") : json(payload))),
     lang: "ar",
@@ -162,6 +164,35 @@ describe("OrderDetailView — the receipt view, straight from the order payload"
     await screen.findByText("بابلو");
     expect(screen.queryByRole("link", { name: /إعادة طلب هذه الوجبات/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /عرض الفاتورة الإلكترونية/ })).not.toBeInTheDocument();
+  });
+
+  it("sends the back control to the orders list when nothing says otherwise", async () => {
+    render(<OrderDetailView orderId="order-1" />);
+    await screen.findByText("بابلو");
+
+    const back = screen.getAllByRole("link", { name: /العودة لطلباتي/ });
+    expect(back.length).toBeGreaterThan(0);
+    back.forEach((link) => expect(link).toHaveAttribute("href", "/orders"));
+  });
+
+  it("sends the back control to the loyalty hub when the ledger brought the user here", async () => {
+    nav.search = "?from=loyalty";
+    render(<OrderDetailView orderId="order-1" />);
+    await screen.findByText("بابلو");
+
+    const back = screen.getAllByRole("link", { name: /العودة لنقاطي/ });
+    expect(back.length).toBeGreaterThan(0);
+    back.forEach((link) => expect(link).toHaveAttribute("href", "/loyalty"));
+    expect(screen.queryByRole("link", { name: /العودة لطلباتي/ })).not.toBeInTheDocument();
+  });
+
+  it("falls back to the orders list for an origin it does not know", async () => {
+    nav.search = "?from=somewhere-else";
+    render(<OrderDetailView orderId="order-1" />);
+    await screen.findByText("بابلو");
+
+    const back = screen.getAllByRole("link", { name: /العودة لطلباتي/ });
+    back.forEach((link) => expect(link).toHaveAttribute("href", "/orders"));
   });
 
   it("asks the server for the receipt as HTML when it is allowed", async () => {

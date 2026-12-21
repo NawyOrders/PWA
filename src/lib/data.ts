@@ -55,6 +55,8 @@ export type Order = {
   id: string;
   orderId?: string;
   status: "preparing" | "delivered";
+  // The tenant's own status value, when the order came from the API
+  apiStatus?: string;
   title: string;
   date: string;
   description: string;

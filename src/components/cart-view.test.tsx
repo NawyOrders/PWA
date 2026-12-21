@@ -42,7 +42,7 @@ describe("CartView", () => {
     seedCart([{ productId: "beef-burger", qty: 2, price: 120 }]);
     render(<CartView />, { wrapper: AppTestProvider });
 
-    await waitFor(() => expect(screen.getByText("طلبك (2 أصناف)")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("طلبك (صنفين)")).toBeInTheDocument());
     expect(screen.getAllByText(productsById["beef-burger"].name).length).toBeGreaterThan(0);
     // 120 unit price, 240 for the line
     expect(screen.getAllByText(/240/).length).toBeGreaterThan(0);
@@ -54,9 +54,9 @@ describe("CartView", () => {
     seedCart([{ productId: "beef-burger", qty: 1, price: 120 }]);
     render(<CartView />, { wrapper: AppTestProvider });
 
-    await waitFor(() => expect(screen.getByText("طلبك (1 أصناف)")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("طلبك (صنف واحد)")).toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "زيادة الكمية" }));
-    await waitFor(() => expect(screen.getByText("طلبك (2 أصناف)")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("طلبك (صنفين)")).toBeInTheDocument());
   });
 
   it("removing the last item lands on the empty state", async () => {
@@ -64,7 +64,7 @@ describe("CartView", () => {
     seedCart([{ productId: "beef-burger", qty: 1, price: 120 }]);
     render(<CartView />, { wrapper: AppTestProvider });
 
-    await waitFor(() => expect(screen.getByText("طلبك (1 أصناف)")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("طلبك (صنف واحد)")).toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "حذف الصنف" }));
     await waitFor(() => expect(screen.getByText("سلتك فاضية")).toBeInTheDocument());
     expect(JSON.parse(localStorage.getItem(storageKeys.cart) ?? "[]")).toEqual([]);

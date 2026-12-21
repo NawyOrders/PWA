@@ -3,19 +3,23 @@
 import Image from "next/image";
 import { bypassImageOptimizer } from "@/lib/tenant-menu";
 import Link from "next/link";
-import { useState } from "react";
 import { ChevronLeft, ReceiptText, RotateCcw, Truck, UploadCloud } from "lucide-react";
 import { useApp } from "@/components/providers";
 import { formatPrice, paymentMethodLabels, productsById, toArabicDigits, user, type Order } from "@/lib/data";
 import { apiConfigured } from "@/lib/api";
+import { orderStatusLabel, orderStatusTone } from "@/lib/order-status";
+
+export function orderDetailHref(order: Pick<Order, "id" | "orderId">): string {
+  // The API-mapped orders keep the order number as their display id, so the page
+  // link has to use the real id the details endpoint expects.
+  return `/orders/${encodeURIComponent(order.orderId ?? order.id)}`;
+}
 
 export function OrdersView() {
   const { addItem, productById, toast, t, lang, orders } = useApp();
-  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const current = orders.filter((order) => order.status === "preparing");
   const previous = orders.filter((order) => order.status === "delivered");
-  const orderNumber = (id: string) => (lang === "en" ? id : toArabicDigits(id));
   const display = (value: string | number) => (lang === "ar" ? toArabicDigits(value) : String(value));
 
   const reorder = (order: Order) => {
@@ -41,24 +45,26 @@ export function OrdersView() {
   const renderOrder = (order: Order, index: number) => {
     const key = `${order.id}-${index}`;
     const isCurrent = order.status === "preparing";
-    const expanded = expandedId === key;
+    // An API order carries the tenant's own status; a local demo order only has the two states
+    const statusLabel = orderStatusLabel(order.apiStatus as never) ?? t(isCurrent ? "قيد التحضير" : "تم التوصيل");
+    const statusTone = order.apiStatus
+      ? orderStatusTone(order.apiStatus as never)
+      : isCurrent
+        ? "bg-brand-soft text-brand"
+        : "bg-success-soft text-success";
 
     return (
       <article key={key} className="rounded-[26px] bg-white p-4 shadow-soft transition duration-300 hover:shadow-pop lg:p-5">
         <div className="flex items-center justify-between gap-3">
           <span className="text-sm font-extrabold">
-            {t("طلب رقم")} {orderNumber(order.id)}
+            {t("طلب رقم")} <bdi dir="ltr">{order.id}</bdi>
           </span>
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-bold ${
-              isCurrent ? "bg-brand-soft text-brand" : "bg-success-soft text-success"
-            }`}
-          >
+          <span className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-bold ${statusTone}`}>
             <span
               aria-hidden="true"
-              className={`size-1.5 rounded-full ${isCurrent ? "animate-pulse-soft bg-brand" : "bg-success"}`}
+              className={`size-1.5 rounded-full bg-current ${isCurrent ? "animate-pulse-soft" : ""}`}
             />
-            {t(isCurrent ? "قيد التحضير" : "تم التوصيل")}
+            {t(statusLabel)}
           </span>
         </div>
 
@@ -69,7 +75,7 @@ export function OrdersView() {
           <div className="min-w-0 flex-1 pt-1">
             <h3 className="text-[15px] font-extrabold leading-6">{t(order.title)}</h3>
             <p className="mt-1 text-[11px] leading-5 text-muted">{display(t(order.date))}</p>
-            <p className="mt-0.5 line-2 text-[11px] leading-5 text-muted">{t(order.description)}</p>
+            <p className="mt-0.5 line-2 text-[11px] leading-5 text-muted"><bdi dir="ltr">{order.description}</bdi></p>
           </div>
         </div>
 
@@ -94,44 +100,21 @@ export function OrdersView() {
           </p>
         ) : null}
 
-        {expanded ? (
-          <div className="motion-rise mt-3 space-y-1.5 rounded-2xl bg-[#fbf4ec] px-4 py-3.5 text-[11px] leading-6 text-muted">
-            <p>
-              <span className="font-bold text-ink">{t("الأصناف: ")}</span>
-              {order.items?.length
-                ? order.items.map((item) => `${item.qty} × ${t(item.name)}`).join(lang === "ar" ? "، " : ", ")
-                : t(order.description)}
-            </p>
-            <p>
-              <span className="font-bold text-ink">{t("طريقة الدفع: ")}</span>
-              {order.paymentMethod ? t(paymentMethodLabels[order.paymentMethod]) : t("غير محدد")}
-            </p>
-            <p>
-              <span className="font-bold text-ink">
-                {t(order.fulfilment === "pickup" ? "الاستلام من: " : "العنوان: ")}
-              </span>
-              {order.address ? t(order.address) : t(user.address)}
-            </p>
-          </div>
-        ) : null}
-
         <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-4">
           <span className="whitespace-nowrap text-base font-extrabold">
             {display(formatPrice(order.total))} <span className="text-xs font-bold">{t("ج.م")}</span>
           </span>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setExpandedId(expanded ? null : key)}
-              aria-expanded={expanded}
+            <Link
+              href={orderDetailHref(order)}
               className="flex h-9 items-center gap-1.5 rounded-full px-2 text-[11px] font-bold text-ink/70 transition hover:text-brand"
             >
               {t("التفاصيل")}
               <ReceiptText className="size-4" strokeWidth={1.7} />
-            </button>
+            </Link>
             {isCurrent ? (
               <Link
-                href={`/orders/${order.id}`}
+                href={orderDetailHref(order)}
                 className="flex h-9 items-center gap-1.5 rounded-full bg-brand px-4 text-[11px] font-bold text-white transition hover:bg-brand-dark"
               >
                 <Truck className="size-3.5" />

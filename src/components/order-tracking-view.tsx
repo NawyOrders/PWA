@@ -249,7 +249,7 @@ export function OrderTrackingView({ order }: { order: Order }) {
           <div className="card p-4 lg:p-5">
             <div className="flex items-center justify-between gap-3">
               <span className="text-sm font-extrabold lg:text-base">
-                {t("طلب رقم")} {lang === "ar" ? toArabicDigits(order.id) : order.id}
+                {t("طلب رقم")} <bdi dir="ltr">{order.id}</bdi>
               </span>
               <span
                 className={`rounded-full px-3 py-1 text-[10px] font-bold ${
