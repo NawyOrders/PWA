@@ -72,7 +72,7 @@ export function ProfileView() {
   ];
 
   return (
-    <div className="pb-8">
+    <div className="pb-24 lg:pb-10">
       <div className="shell">
         <h1 className="mb-7 hidden text-[32px] font-extrabold lg:block">{t("الملف الشخصي")}</h1>
 
