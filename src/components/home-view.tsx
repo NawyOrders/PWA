@@ -47,10 +47,12 @@ function HomeProductCard({
   product,
   branchId,
   row,
+  priority,
 }: {
   product: Product;
   branchId?: string;
   row?: boolean;
+  priority?: boolean;
 }) {
   const needsDetailImage = product.image === "/images/burger.webp";
   const detail = useMenuItem(product.id, branchId, needsDetailImage);
@@ -59,7 +61,7 @@ function HomeProductCard({
     : product.image;
 
   const card = image === product.image ? product : { ...product, image };
-  return row ? <MenuRow product={card} /> : <ProductCard product={card} />;
+  return row ? <MenuRow product={card} priority={priority} /> : <ProductCard product={card} priority={priority} />;
 }
 
 function PhoneMockup() {
@@ -321,11 +323,11 @@ export function HomeView({ seed }: { seed?: HomeSeed | null }) {
         </div>
 
         <div className="motion-stagger mt-3 grid min-h-[760px] content-start gap-3 lg:mt-5 lg:min-h-[330px] lg:grid-cols-2 lg:gap-4">
-          {menu.slice(0, 6).map((product) => (
+          {menu.slice(0, 6).map((product, index) => (
         apiConfigured() ? (
-          <HomeProductCard key={product.id} product={product} branchId={branchId} row />
+          <HomeProductCard key={product.id} product={product} branchId={branchId} row priority={index === 0} />
         ) : (
-          <MenuRow key={product.id} product={product} />
+          <MenuRow key={product.id} product={product} priority={index === 0} />
         )
           ))}
         </div>

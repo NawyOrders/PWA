@@ -12,11 +12,13 @@ export function ProductCard({
   className = "",
   showType = false,
   mediaClassName = "aspect-[1.4/1]",
+  priority = false,
 }: {
   product: Product;
   className?: string;
   showType?: boolean;
   mediaClassName?: string;
+  priority?: boolean;
 }) {
   const { changeQty, lines, quickAdd, t, toast } = useApp();
   const defaultSize = product.category === "burger" ? "ساندوتش فقط" : undefined;
@@ -41,6 +43,7 @@ export function ProductCard({
             unoptimized={bypassImageOptimizer(product.image)}
             alt=""
             fill
+            priority={priority}
             sizes="(max-width: 1024px) 45vw, 280px"
             className="object-cover transition-transform duration-500 group-hover:scale-[1.06]"
           />
