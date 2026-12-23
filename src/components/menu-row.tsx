@@ -7,7 +7,7 @@ import type { Product } from "@/lib/data";
 import { useApp } from "@/components/providers";
 import { AddButton, FavoriteButton, Price, QtyStepper } from "@/components/ui";
 
-export function MenuRow({ product, className = "" }: { product: Product; className?: string }) {
+export function MenuRow({ product, className = "", priority = false }: { product: Product; className?: string; priority?: boolean }) {
   const { changeQty, lines, quickAdd, t, toast } = useApp();
   const defaultSize = product.category === "burger" ? "ساندوتش فقط" : undefined;
   const cartLine = lines.find(
@@ -33,6 +33,7 @@ export function MenuRow({ product, className = "" }: { product: Product; classNa
             unoptimized={bypassImageOptimizer(product.image)}
             alt={t(product.name)}
             fill
+            priority={priority}
             sizes="150px"
             className="object-cover transition-transform duration-500 group-hover:scale-105"
           />
