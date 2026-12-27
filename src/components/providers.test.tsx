@@ -2020,6 +2020,83 @@ describe("AppProvider — signing out", () => {
   });
 });
 
+describe("AppProvider — whose basket it is", () => {
+  beforeEach(() => {
+    apiMode.transport = "live";
+    api.fetchBranding.mockResolvedValue({
+      notModified: true,
+      branding: null,
+      etag: null,
+    });
+    api.refreshSession.mockResolvedValue(tokenPair());
+    api.revokeSession.mockResolvedValue(undefined);
+    api.attachStoredRefresh.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("empties the basket and its discounts when the customer signs out", async () => {
+    localStorage.setItem(storageKeys.session, JSON.stringify(identity));
+    localStorage.setItem(storageKeys.cart, JSON.stringify(seedCart));
+    couponValidate.mockResolvedValue({ code: "PABLO20", totalDiscountAmount: 25 });
+
+    const { result } = await app();
+    await waitFor(() => expect(result.current.sessionStatus).toBe("active"));
+    await waitFor(() => expect(result.current.lines.length).toBe(seedCart.length));
+    await act(async () => { await result.current.applyCoupon("PABLO20"); });
+    await waitFor(() => expect(result.current.coupon).toBe("PABLO20"));
+    act(() => result.current.setRewardRedemptionId("v1"));
+
+    act(() => result.current.logout());
+
+    await waitFor(() => expect(result.current.lines).toHaveLength(0));
+    expect(result.current.count).toBe(0);
+    expect(result.current.coupon).toBeNull();
+    expect(result.current.rewardRedemptionId).toBeNull();
+    expect(localStorage.getItem(storageKeys.cartOwner)).toBe("null");
+  });
+
+  it("never shows one account's basket to the next account", async () => {
+    localStorage.setItem(storageKeys.session, JSON.stringify(identity));
+    localStorage.setItem(storageKeys.cart, JSON.stringify(seedCart));
+
+    const { result } = await app();
+    await waitFor(() => expect(result.current.sessionStatus).toBe("active"));
+    await waitFor(() => expect(result.current.lines.length).toBe(seedCart.length));
+    await waitFor(() => expect(localStorage.getItem(storageKeys.cartOwner)).toContain("customer-1"));
+
+    // A second account signs in on the same browser without a clean logout
+    act(() =>
+      result.current.login(sessionPayload({ customerId: "customer-2", phoneNumber: "+201099999999" })),
+    );
+
+    await waitFor(() => expect(result.current.lines).toHaveLength(0));
+    expect(result.current.count).toBe(0);
+    expect(localStorage.getItem(storageKeys.cartOwner)).toContain("customer-2");
+  });
+
+  it("carries a basket built before signing in into the account, and keeps it there", async () => {
+    localStorage.setItem(storageKeys.cart, JSON.stringify(seedCart));
+
+    const guest = await app();
+    await waitFor(() => expect(guest.result.current.lines.length).toBe(seedCart.length));
+
+    act(() => guest.result.current.login(sessionPayload()));
+
+    await waitFor(() => expect(localStorage.getItem(storageKeys.cartOwner)).toContain("customer-1"));
+    expect(guest.result.current.lines.length).toBe(seedCart.length);
+
+    // The same account coming back finds its own basket
+    guest.unmount();
+    localStorage.setItem(storageKeys.session, JSON.stringify(identity));
+    const back = await app();
+    await waitFor(() => expect(back.result.current.sessionStatus).toBe("active"));
+    expect(back.result.current.lines.length).toBe(seedCart.length);
+  });
+});
+
 describe("AppProvider — session status and the customer view", () => {
   beforeEach(() => {
     apiMode.transport = "live";
