@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { LoyaltyRewardType } from "@/lib/loyalty";
 import {
   daysLeft,
   rewardDiscountText,
@@ -11,8 +12,18 @@ import {
 const t = (text: string, vars?: Record<string, string | number>) =>
   Object.entries(vars ?? {}).reduce((out, [k, v]) => out.replaceAll(`{${k}}`, String(v)), text);
 
-const reward = (over: Record<string, unknown> = {}) => ({
-  rewardType: "FixedDiscountVoucher",
+type RewardOverrides = {
+  rewardType?: LoyaltyRewardType;
+  discountValue?: number | null;
+  maxDiscountAmount?: number | null;
+  titleAr?: string;
+  titleEn?: string;
+  minOrderSubTotal?: number | null;
+  redemptionValidityDays?: number | null;
+};
+
+const reward = (over: RewardOverrides = {}) => ({
+  rewardType: "FixedDiscountVoucher" as LoyaltyRewardType,
   discountValue: 50,
   maxDiscountAmount: null,
   titleAr: "خصم 50 جنيه",

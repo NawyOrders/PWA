@@ -161,7 +161,7 @@ describe("LoyaltyView", () => {
   });
 
   it("shares the invite code as a registration link where the browser can share", async () => {
-    const share = vi.fn(async () => {});
+    const share = vi.fn(async (_payload: { title: string; text: string; url: string }) => {});
     Object.defineProperty(navigator, "share", { value: share, configurable: true });
     render(<LoyaltyView />);
     await screen.findByTestId("points-balance");
@@ -169,7 +169,7 @@ describe("LoyaltyView", () => {
     fireEvent.click(screen.getByRole("button", { name: "مشاركة الكود" }));
 
     await waitFor(() => expect(share).toHaveBeenCalled());
-    const payload = share.mock.calls[0][0] as unknown as { url: string };
+    const payload = share.mock.calls[0][0];
     expect(payload.url).toContain("/register?ref=NAWY8F2K");
     // @ts-expect-error the test installed the share sheet itself
     delete navigator.share;

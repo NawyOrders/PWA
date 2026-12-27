@@ -19,7 +19,7 @@ const reward = (over: Record<string, unknown> = {}) => ({
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify({ statusCode: status, isSuccess: status < 300, data, errors: null }), { status });
 
-let pages: Record<string, unknown>;
+let pages: Record<string, Record<string, unknown>>;
 let redeems: string[] = [];
 const toast = vi.fn();
 const refreshLoyalty = vi.fn(async () => {});
