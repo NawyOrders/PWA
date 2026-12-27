@@ -842,6 +842,13 @@ export function AppProvider({
   const [loyaltyDashboardFailed, setLoyaltyDashboardFailed] = useState(false);
   const loyaltyLoadedFor = useRef<string | null>(null);
   const loyaltyAutoRetried = useRef(false);
+  // The basket belongs to the account that built it, so the browser remembers
+  // whose basket this is. Null means nobody has claimed it: a guest basket.
+  const [cartOwner, setCartOwner, cartOwnerReady] = usePersistentState<string | null>(
+    storageKeys.cartOwner,
+    null,
+    decodeCoupon,
+  );
   const [coupon, setCoupon, couponReady] = usePersistentState<string | null>(
     storageKeys.coupon,
     null,
@@ -919,6 +926,7 @@ export function AppProvider({
     ordersReady &&
     couponReady &&
     rewardRedemptionReady &&
+    cartOwnerReady &&
     orderNoteReady &&
     profileReady &&
     pointsReady &&
@@ -1774,6 +1782,10 @@ export function AppProvider({
       setAddresses([]);
       setSelectedAddressId(null);
     }
+    // The basket and the discounts on it belonged to that customer too, and a
+    // guest must never find them here after someone else signs in
+    clearCart(true);
+    setCartOwner(null);
     // The account belonged to that customer
     setProfile(seedProfile);
     // And the same for what they saved: their history stays in their own slot // for their
@@ -1796,7 +1808,30 @@ export function AppProvider({
     setProfile,
     releaseLocalAccount,
     authFetch,
+    clearCart,
+    setCartOwner,
   ]);
+
+  // One rule for whose basket this is, applied wherever the session changes:
+  // a guest basket is adopted by the account that signs in, a basket left behind
+  // by another account is dropped, and a basket whose owner has signed out is
+  // never shown to the next visitor. The demo transport has no accounts to tell
+  // apart, so it keeps its single basket.
+  useEffect(() => {
+    if (!ready || authTransport() !== "live") return;
+    // A session that is still being refreshed or recovered has not ended
+    if (sessionStatus === "refreshing" || sessionStatus === "recovering") return;
+    if (customer) {
+      if (cartOwner === customer.customerId) return;
+      if (cartOwner !== null) clearCart(true);
+      setCartOwner(customer.customerId);
+      return;
+    }
+    if (cartOwner !== null) {
+      clearCart(true);
+      setCartOwner(null);
+    }
+  }, [ready, customer, sessionStatus, cartOwner, clearCart, setCartOwner]);
 
   const addAddress = useCallback(
     async (address: SavedAddress): Promise<SavedAddress | null> => {

@@ -2,6 +2,8 @@
 
 export const storageKeys = {
   cart: "nawy-cart-v1",
+  // Which account the stored basket belongs to; absent means nobody claimed it
+  cartOwner: "nawy-cart-owner-v1",
   favorites: "nawy-favorites-v1",
   auth: "nawy-auth-v1",
   session: "nawy-session-v1",
