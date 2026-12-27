@@ -8,6 +8,7 @@ import { useApp } from "@/components/providers";
 import { itemsLabel } from "@/lib/plural";
 import { CartSummary } from "@/components/cart-summary";
 import { CartDiscounts } from "@/components/cart-discounts";
+import { CartPointsNudge } from "@/components/cart-points-nudge";
 import { CheckoutShell, EmptyState, MobilePageHeader } from "@/components/ui";
 import { formatPrice } from "@/lib/data";
 
@@ -148,6 +149,8 @@ export function CartView() {
               <CartItem key={line.key} lineKey={line.key} />
             ))}
           </div>
+
+          <CartPointsNudge />
 
           <CartDiscounts />
 

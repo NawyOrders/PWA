@@ -37,6 +37,12 @@ export function RegisterView({ next = "/profile" }: { next?: string }) {
   // One read of what the tenant already holds; the guard must not gate loading
   const resumedRef = useRef(false);
 
+  // A friend's ?ref= link fills the field itself, so the code is visible and editable
+  useEffect(() => {
+    const pending = pendingReferralCode();
+    if (pending) setReferral((current) => current || pending);
+  }, []);
+
   useEffect(() => {
     if (!ready) return;
     // No session means the OTP step never happened: sign-in is the way in

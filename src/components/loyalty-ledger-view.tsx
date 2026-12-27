@@ -13,6 +13,7 @@ import {
   TRANSACTION_DIRECTIONS,
   type LoyaltyTransaction,
   type TransactionDirection,
+  type TransactionType,
 } from "@/lib/loyalty";
 
 const AR_MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
@@ -40,6 +41,31 @@ const DIRECTION_LABEL: Record<"ALL" | TransactionDirection, string> = {
   Credit: "مكتسبة",
   Debit: "مستخدمة",
 };
+
+// The ledger's own type filter: the server takes one type per request
+const TYPE_LABEL: Record<"ALL" | TransactionType, string> = {
+  ALL: "كل الأنواع",
+  OrderEarned: "نقاط طلب",
+  SignupBonus: "بونص الترحيب",
+  ReferralBonus: "دعوة صديق",
+  StreakMilestoneBonus: "بونص السلسلة",
+  RewardRedeemed: "استبدال",
+  RewardRefunded: "استرداد",
+  PointsExpired: "نقاط منتهية",
+  AdminAdjustment: "تعديل يدوي",
+};
+
+const TYPES: readonly ("ALL" | TransactionType)[] = [
+  "ALL",
+  "OrderEarned",
+  "SignupBonus",
+  "ReferralBonus",
+  "StreakMilestoneBonus",
+  "RewardRedeemed",
+  "RewardRefunded",
+  "PointsExpired",
+  "AdminAdjustment",
+];
 
 /** One ledger line: signed chip on the start side, what happened, and the balance after. */
 export function TransactionRow({ tx }: { tx: LoyaltyTransaction }) {
@@ -94,6 +120,7 @@ export function TransactionRow({ tx }: { tx: LoyaltyTransaction }) {
 export function LoyaltyLedgerView() {
   const { authFetch, loyaltyEnabled, ready, t, toast } = useApp();
   const [direction, setDirection] = useState<"ALL" | TransactionDirection>("ALL");
+  const [type, setType] = useState<"ALL" | TransactionType>("ALL");
   const [items, setItems] = useState<LoyaltyTransaction[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [more, setMore] = useState(false);
@@ -104,11 +131,11 @@ export function LoyaltyLedgerView() {
   const run = useRef(0);
 
   const load = useCallback(
-    async (nextCursor: string | null, filter: "ALL" | TransactionDirection) => {
+    async (nextCursor: string | null, filter: "ALL" | TransactionDirection, kind: "ALL" | TransactionType) => {
       const current = ++run.current;
       if (!nextCursor) setLoading(true);
       try {
-        const page = await loyaltyApi.transactions(authFetch, { cursor: nextCursor, direction: filter });
+        const page = await loyaltyApi.transactions(authFetch, { cursor: nextCursor, direction: filter, type: kind });
         if (current !== run.current) return;
         setItems((previous) => (nextCursor ? [...previous, ...page.items] : page.items));
         setCursor(page.hasMore ? page.nextCursor : null);
@@ -130,8 +157,8 @@ export function LoyaltyLedgerView() {
       setLoading(false);
       return;
     }
-    void load(null, direction);
-  }, [direction, load, loyaltyEnabled, ready]);
+    void load(null, direction, type);
+  }, [direction, type, load, loyaltyEnabled, ready]);
 
   return (
     <div className="pb-10">
@@ -173,6 +200,29 @@ export function LoyaltyLedgerView() {
                 ))}
               </div>
 
+              <div role="group" aria-label={t("فلتر النوع")} className="mt-2 flex gap-2 overflow-x-auto">
+                {TYPES.map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={type === value}
+                    onClick={() => {
+                      setType(value);
+                      setItems([]);
+                      setCursor(null);
+                      setMore(false);
+                    }}
+                    className={`h-8 shrink-0 rounded-full border px-3 text-[11px] font-bold transition ${
+                      type === value
+                        ? "border-brand bg-brand-soft text-brand"
+                        : "border-line bg-white text-muted hover:border-brand/40"
+                    }`}
+                  >
+                    {t(TYPE_LABEL[value])}
+                  </button>
+                ))}
+              </div>
+
               {loading ? (
                 <p role="status" className="mt-10 flex items-center justify-center gap-2 text-sm text-muted">
                   <Loader2 className="size-4 animate-spin" />
@@ -183,7 +233,7 @@ export function LoyaltyLedgerView() {
                   <p className="text-sm font-bold">{t("تعذر تحميل العمليات")}</p>
                   <button
                     type="button"
-                    onClick={() => void load(null, direction)}
+                    onClick={() => void load(null, direction, type)}
                     className="mt-3 h-10 rounded-full bg-brand px-5 text-xs font-bold text-white"
                   >
                     {t("إعادة المحاولة")}
@@ -205,7 +255,7 @@ export function LoyaltyLedgerView() {
                   disabled={busy}
                   onClick={async () => {
                     setBusy(true);
-                    await load(cursor, direction);
+                    await load(cursor, direction, type);
                     setBusy(false);
                   }}
                   className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-brand-soft text-xs font-bold text-brand disabled:opacity-60"

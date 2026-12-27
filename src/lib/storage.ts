@@ -13,6 +13,8 @@ export const storageKeys = {
   deliveryDetails: "nawy-delivery-details-v1",
   orders: "nawy-orders-v1",
   coupon: "nawy-coupon-v1",
+  // The points voucher chosen for this basket: it has to survive a checkout reload
+  rewardRedemption: "nawy-reward-redemption-v1",
   orderNote: "nawy-order-note-v1",
   profile: "nawy-profile-v1",
   localCustomers: "nawy-local-customers-v1",

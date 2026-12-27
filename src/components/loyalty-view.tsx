@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronLeft, Coins, Copy, Crown, Flame, Gift, Loader2, Sparkles, Star, Ticket } from "lucide-react";
+import { ChevronLeft, Coins, Copy, Crown, Flame, Gift, Loader2, Share2, Sparkles, Star, Ticket } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "@/components/providers";
 import { BackButton, EmptyState } from "@/components/ui";
@@ -16,6 +16,7 @@ import {
   type Redemption,
   type RewardCard,
 } from "@/lib/loyalty";
+import { TierCard, StreakCard } from "@/components/loyalty-cards";
 import { idempotencyKey } from "@/lib/tenant-orders";
 
 // Days left before points expire, from the tenant's UTC stamp
@@ -131,11 +132,7 @@ export function LoyaltyView() {
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [rewards, setRewards] = useState<RewardCard[]>([]);
-  const [rewardsCursor, setRewardsCursor] = useState<string | null>(null);
-  const [rewardsMore, setRewardsMore] = useState(false);
-  const [catalogOpen, setCatalogOpen] = useState(false);
   const [vouchers, setVouchers] = useState<Redemption[]>([]);
-  const [busy, setBusy] = useState(false);
   const [redeemingId, setRedeemingId] = useState<string | null>(null);
   // One key per redeem intent: a retry of the same tap re-sends it
   const redeemKey = useRef<{ rewardId: string; key: string } | null>(null);
@@ -174,37 +171,6 @@ export function LoyaltyView() {
       stale = true;
     };
   }, [authFetch, loyaltyEnabled, ready]);
-
-  const openCatalog = async () => {
-    setCatalogOpen(true);
-    if (rewardsCursor !== null || rewardsMore) return;
-    setBusy(true);
-    try {
-      const page = await loyaltyApi.rewards(authFetch, null);
-      if (page.items.length > 0) setRewards(page.items);
-      setRewardsCursor(page.hasMore ? page.nextCursor : null);
-      setRewardsMore(page.hasMore && Boolean(page.nextCursor));
-    } catch {
-      /* the dashboard's top rewards stay on screen */
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const loadMoreRewards = async () => {
-    if (busy || !rewardsCursor) return;
-    setBusy(true);
-    try {
-      const page = await loyaltyApi.rewards(authFetch, rewardsCursor);
-      setRewards((current) => [...current, ...page.items]);
-      setRewardsCursor(page.hasMore ? page.nextCursor : null);
-      setRewardsMore(page.hasMore && Boolean(page.nextCursor));
-    } catch (error) {
-      toast(t(loyaltyErrorMessage(error)), "error");
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const redeem = async (reward: RewardCard) => {
     if (redeemingId) return;
@@ -253,6 +219,29 @@ export function LoyaltyView() {
     }
   };
 
+  // Web Share where the browser has it, the clipboard everywhere else
+  const shareReferral = async () => {
+    const code = dashboard?.referralCode;
+    if (!code) return;
+    const url = `${window.location.origin}/register?ref=${encodeURIComponent(code)}`;
+    const text = t("استخدم كود الدعوة {code} واعمل أول طلب", { code });
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: t("نقاطي والمكافآت"), text, url });
+        return;
+      }
+    } catch {
+      // A cancelled share sheet is not a failure worth a toast
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(`${text} ${url}`);
+      toast(t("تم نسخ الكود"), "info");
+    } catch {
+      toast(t("تعذر النسخ"), "info");
+    }
+  };
+
   if (ready && !loyaltyEnabled) {
     return (
       <div className="pb-10">
@@ -273,8 +262,10 @@ export function LoyaltyView() {
   const nextTier = dashboard?.tier?.nextTier ?? null;
   const streak = dashboard?.streak ?? null;
   const expiryDays = daysUntil(dashboard?.pointsExpireAtUtc);
-  const shownRewards = catalogOpen ? rewards : rewards.slice(0, 4);
+  const shownRewards = rewards.slice(0, 4);
   const recent = (dashboard?.recentTransactions ?? []).slice(0, 5);
+  const lifetimePoints = dashboard?.tier?.lifetimePointsEarned ?? dashboard?.lifetimePointsEarned ?? 0;
+  const availableVouchers = dashboard?.availableVouchersCount ?? vouchers.length;
 
   return (
     <div className="pb-10">
@@ -397,37 +388,12 @@ export function LoyaltyView() {
               </section>
 
               {/* Tier and streak: only what the dashboard actually returns */}
-              {nextTier || (streak && streak.isEnabled) ? (
+              {tier || (streak && streak.isEnabled) ? (
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {nextTier ? (
-                    <section className="card p-4 text-start">
-                      <p className="text-xs font-extrabold">{t("المستوى الجاي: {tier}", { tier: localized(lang, nextTier.nameAr, nextTier.nameEn) })}</p>
-                      <p className="mt-1 text-[11px] text-muted">
-                        {t("فاضل {points} نقطة للمستوى الجاي", { points: dashboard.tier?.pointsNeededForNextTier ?? 0 })}
-                      </p>
-                      <div className="mt-2">
-                        <ProgressBar percent={dashboard.tier?.progressPercentage ?? 0} label={t("التقدم نحو المستوى الجاي")} />
-                      </div>
-                    </section>
+                  {dashboard.tier?.currentTier ? (
+                    <TierCard tier={dashboard.tier} lifetimePoints={lifetimePoints} />
                   ) : null}
-                  {streak && streak.isEnabled ? (
-                    <section className="card p-4 text-start">
-                      <p className="flex items-center gap-1.5 text-xs font-extrabold">
-                        <Flame className="size-4 text-brand" />
-                        {t("سلسلة {count} طلبات", { count: streak.currentStreakCount })}
-                      </p>
-                      <p className="mt-1 text-[11px] text-muted">
-                        {streak.currentMultiplier ? t("مضاعف {value}x", { value: streak.currentMultiplier }) : null}
-                        {streak.currentMultiplier && streak.freezeShieldsCount != null ? " · " : null}
-                        {streak.freezeShieldsCount != null ? t("دروع التجميد: {count}", { count: streak.freezeShieldsCount }) : null}
-                      </p>
-                      {streak.nextMilestone ? (
-                        <p className="mt-1 text-[11px] text-muted">
-                          {t("باقي {count} طلب للمكافأة الجاية", { count: streak.nextMilestone.ordersRemaining })}
-                        </p>
-                      ) : null}
-                    </section>
-                  ) : null}
+                  {streak && streak.isEnabled ? <StreakCard streak={streak} /> : null}
                 </div>
               ) : null}
 
@@ -435,10 +401,11 @@ export function LoyaltyView() {
               <section id="rewards" className="scroll-mt-6">
                 <div className="flex items-center justify-between gap-3">
                   <h2 className="text-base font-extrabold">{t("المكافآت المتاحة لك")}</h2>
-                  {rewards.length > 4 && !catalogOpen ? (
-                    <button type="button" onClick={() => void openCatalog()} className="text-[11px] font-extrabold text-brand">
-                      {t("عرض الكل ({count})", { count: rewards.length })}
-                    </button>
+                  {rewards.length > 0 ? (
+                    <Link href="/loyalty/rewards" className="flex items-center gap-1 text-[11px] font-extrabold text-brand">
+                      {t("عرض الكل")}
+                      <ChevronLeft className="size-3.5 ltr:rotate-180" />
+                    </Link>
                   ) : null}
                 </div>
 
@@ -458,15 +425,13 @@ export function LoyaltyView() {
                   </ul>
                 )}
 
-                {catalogOpen && rewardsMore ? (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void loadMoreRewards()}
-                    className="mt-3 h-11 w-full rounded-full bg-brand-soft text-xs font-bold text-brand disabled:opacity-60"
+                {rewards.length > 0 ? (
+                  <Link
+                    href="/loyalty/rewards"
+                    className="mt-3 flex h-11 items-center justify-center rounded-full bg-brand-soft text-xs font-bold text-brand"
                   >
-                    {t("عرض المزيد")}
-                  </button>
+                    {t("كل المكافآت")}
+                  </Link>
                 ) : null}
               </section>
 
@@ -522,9 +487,22 @@ export function LoyaltyView() {
 
               {vouchers.length > 0 ? (
                 <section>
-                  <h2 className="text-base font-extrabold">{t("قسائمي")}</h2>
+                  <div className="flex items-center justify-between gap-3">
+                    <h2 className="flex items-center gap-2 text-base font-extrabold">
+                      {t("قسائمي")}
+                      {availableVouchers > 0 ? (
+                        <span className="rounded-full bg-brand px-2 py-0.5 text-[10px] font-extrabold text-white" data-testid="vouchers-badge">
+                          {availableVouchers}
+                        </span>
+                      ) : null}
+                    </h2>
+                    <Link href="/loyalty/redemptions" className="flex items-center gap-1 text-[11px] font-extrabold text-brand">
+                      {t("كل القسائم")}
+                      <ChevronLeft className="size-3.5 ltr:rotate-180" />
+                    </Link>
+                  </div>
                   <ul className="card mt-2 divide-y divide-line">
-                    {vouchers.map((voucher) => (
+                    {vouchers.slice(0, 3).map((voucher) => (
                       <VoucherRow key={voucher.id} voucher={voucher} />
                     ))}
                   </ul>
@@ -539,14 +517,25 @@ export function LoyaltyView() {
                       {dashboard.referralCode}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => void copyReferral()}
-                    aria-label={t("نسخ الكود")}
-                    className="grid size-10 place-items-center rounded-full bg-brand-soft text-brand"
-                  >
-                    <Copy className="size-4" />
-                  </button>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void copyReferral()}
+                      aria-label={t("نسخ الكود")}
+                      className="grid size-10 place-items-center rounded-full bg-brand-soft text-brand"
+                    >
+                      <Copy className="size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void shareReferral()}
+                      aria-label={t("مشاركة الكود")}
+                      className="flex h-10 items-center gap-1.5 rounded-full bg-brand px-3 text-[11px] font-extrabold text-white"
+                    >
+                      <Share2 className="size-4" />
+                      {t("مشاركة")}
+                    </button>
+                  </div>
                 </section>
               ) : null}
 

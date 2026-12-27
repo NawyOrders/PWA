@@ -84,14 +84,16 @@ beforeEach(() => {
 });
 
 describe("checkout sidebars — the cart's summary, nothing else", () => {
-  it("gives the branch step the cart card without items, promo input or points rows", () => {
+  // The voucher picker belongs on the checkout steps too, so a customer who
+  // reloads there can still see and change the voucher the order will use.
+  it("gives the branch step the cart card without items or the promo input, with the voucher picker", () => {
     render(<BranchView />);
 
     expect(summaryProps).toHaveLength(1);
     const props = summaryProps[0];
     expect(props.showItems).toBeFalsy();
     expect(props.showCoupon).toBe(false);
-    expect(props.showLoyalty).toBe(false);
+    expect(props.showLoyalty).toBe(true);
     expect(props.delivery).toBe(false);
     expect(props.ctaLabel).toBe("المتابعة للدفع");
   });
@@ -103,7 +105,7 @@ describe("checkout sidebars — the cart's summary, nothing else", () => {
     const props = summaryProps[0];
     expect(props.showItems).toBeFalsy();
     expect(props.showCoupon).toBe(false);
-    expect(props.showLoyalty).toBe(false);
+    expect(props.showLoyalty).toBe(true);
     expect(props.delivery).not.toBe(false);
   });
 });

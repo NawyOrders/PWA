@@ -216,7 +216,7 @@ export function DeliveryView() {
       aside={
         <CartSummary
           showCoupon={false}
-          showLoyalty={false}
+          showLoyalty
           ctaLabel="المتابعة للدفع"
           ctaHref="/checkout/payment"
           note="هتختار طريقة الدفع في الخطوة الجاية."

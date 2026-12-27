@@ -121,7 +121,7 @@ export function BranchView() {
           <CartSummary
             delivery={false}
             showCoupon={false}
-            showLoyalty={false}
+            showLoyalty
             ctaLabel="المتابعة للدفع"
             ctaHref="/checkout/payment"
             note="هتختار طريقة الدفع في الخطوة الجاية."
