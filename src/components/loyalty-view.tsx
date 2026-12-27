@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronLeft, Coins, Copy, Crown, Flame, Gift, Loader2, Medal, Share2, ShieldCheck, Sparkles, Star, Ticket } from "lucide-react";
+import { ChevronLeft, Coins, Copy, Crown, Flame, Gift, Loader2, Share2, Sparkles, Star, Ticket } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "@/components/providers";
 import { BackButton, EmptyState } from "@/components/ui";
@@ -16,7 +16,7 @@ import {
   type Redemption,
   type RewardCard,
 } from "@/lib/loyalty";
-import { windowRemainingText } from "@/lib/loyalty-copy";
+import { TierCard, StreakCard } from "@/components/loyalty-cards";
 import { idempotencyKey } from "@/lib/tenant-orders";
 
 // Days left before points expire, from the tenant's UTC stamp
@@ -265,7 +265,6 @@ export function LoyaltyView() {
   const shownRewards = rewards.slice(0, 4);
   const recent = (dashboard?.recentTransactions ?? []).slice(0, 5);
   const lifetimePoints = dashboard?.tier?.lifetimePointsEarned ?? dashboard?.lifetimePointsEarned ?? 0;
-  const streakDeadline = windowRemainingText(streak?.currentWindowDeadlineUtc, t);
   const availableVouchers = dashboard?.availableVouchersCount ?? vouchers.length;
 
   return (
@@ -391,74 +390,10 @@ export function LoyaltyView() {
               {/* Tier and streak: only what the dashboard actually returns */}
               {tier || (streak && streak.isEnabled) ? (
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {tier ? (
-                    <section className="card p-4 text-start" data-testid="tier-card">
-                      <p className="flex items-center gap-2 text-xs font-extrabold">
-                        <Medal className="size-4 text-gold" />
-                        {localized(lang, tier.nameAr, tier.nameEn)}
-                      </p>
-                      <p className="mt-1 text-[11px] font-semibold text-muted">
-                        {t("مضاعف النقاط الحالي: {value}x", { value: tier.multiplier })}
-                      </p>
-                      {nextTier ? (
-                        <p className="mt-0.5 text-[11px] text-muted">
-                          {t("التالي: {tier} ({value}x)", {
-                            tier: localized(lang, nextTier.nameAr, nextTier.nameEn),
-                            value: nextTier.multiplier,
-                          })}
-                        </p>
-                      ) : null}
-                      {nextTier ? (
-                        <>
-                          <div className="mt-2">
-                            <ProgressBar percent={dashboard.tier?.progressPercentage ?? 0} label={t("التقدم نحو المستوى الجاي")} />
-                          </div>
-                          <p className="mt-1.5 text-[10px] font-semibold text-muted">
-                            <bdi dir="ltr">
-                              {lifetimePoints} / {nextTier.minLifetimePoints}
-                            </bdi>{" "}
-                            {t("نقطة إجمالية")} · {t("باقي {points} نقطة للترقية", { points: dashboard.tier?.pointsNeededForNextTier ?? 0 })}
-                          </p>
-                        </>
-                      ) : null}
-                    </section>
+                  {dashboard.tier?.currentTier ? (
+                    <TierCard tier={dashboard.tier} lifetimePoints={lifetimePoints} />
                   ) : null}
-                  {streak && streak.isEnabled ? (
-                    <section className="card p-4 text-start" data-testid="streak-card">
-                      <p className="flex items-center gap-2 text-xs font-extrabold">
-                        <Flame className="size-4 text-brand" />
-                        {t("{count} طلبات متتالية", { count: streak.currentStreakCount })}
-                        {streak.currentBadgeNameAr || streak.currentBadgeNameEn ? (
-                          <span className="truncate font-semibold text-muted">
-                            · {localized(lang, streak.currentBadgeNameAr, streak.currentBadgeNameEn)}
-                          </span>
-                        ) : null}
-                      </p>
-                      {streak.currentMultiplier != null || streakDeadline ? (
-                        <p className="mt-1 text-[11px] font-semibold text-muted">
-                          {streak.currentMultiplier != null
-                            ? t("مضاعف {value}x", { value: streak.currentMultiplier })
-                            : null}
-                          {streak.currentMultiplier != null && streakDeadline ? " · " : null}
-                          {streakDeadline}
-                        </p>
-                      ) : null}
-                      {streak.freezeShieldsCount != null ? (
-                        <p className="mt-1 flex items-center gap-1.5 text-[11px] font-semibold text-muted">
-                          <ShieldCheck className="size-3.5 text-success" />
-                          {t("{count} درع حماية", { count: streak.freezeShieldsCount })}
-                        </p>
-                      ) : null}
-                      {streak.nextMilestone ? (
-                        <p className="mt-1 text-[11px] text-muted">
-                          {t("باقي {count} طلب للمحطة الجاية (+{bonus} نقطة)", {
-                            count: streak.nextMilestone.ordersRemaining,
-                            bonus: streak.nextMilestone.bonusPoints,
-                          })}
-                        </p>
-                      ) : null}
-                    </section>
-                  ) : null}
+                  {streak && streak.isEnabled ? <StreakCard streak={streak} /> : null}
                 </div>
               ) : null}
 

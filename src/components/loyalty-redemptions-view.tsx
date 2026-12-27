@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useApp } from "@/components/providers";
 import { Button, EmptyState, MobilePageHeader } from "@/components/ui";
 import { formatPrice } from "@/lib/data";
-import { daysLeft, REDEMPTION_STATUS_LABEL, rewardDiscountText } from "@/lib/loyalty-copy";
+import { daysLeft, REDEMPTION_STATUS_LABEL, voucherValueText } from "@/lib/loyalty-copy";
 import {
   localized,
   loyaltyApi,
@@ -20,7 +20,7 @@ const STATUSES: readonly RedemptionStatus[] = ["Available", "AppliedToOrder", "C
 export function VoucherWalletCard({ voucher }: { voucher: Redemption }) {
   const { lang, t } = useApp();
   const left = daysLeft(voucher.expiresAtUtc);
-  const value = rewardDiscountText(voucher, t, lang);
+  const value = voucherValueText(voucher, t, lang);
   const terms: string[] = [];
   if (voucher.minOrderSubTotal != null && voucher.minOrderSubTotal > 0) {
     terms.push(t("حد أدنى {amount} ج.م", { amount: formatPrice(voucher.minOrderSubTotal) }));
@@ -46,9 +46,7 @@ export function VoucherWalletCard({ voucher }: { voucher: Redemption }) {
         <div className="min-w-0 flex-1 text-start">
           <div className="flex items-start justify-between gap-2">
             <p className="min-w-0 truncate text-sm font-extrabold">{localized(lang, voucher.titleAr, voucher.titleEn)}</p>
-            <span className="shrink-0 text-[11px] font-extrabold text-brand" dir="ltr">
-              {value}
-            </span>
+            <span className="shrink-0 text-[11px] font-extrabold text-brand">{value}</span>
           </div>
           <p className="mt-0.5 text-[11px] font-semibold text-muted">
             {voucher.status === "AppliedToOrder" ? t("مطبّقة على طلبك") : t(REDEMPTION_STATUS_LABEL[voucher.status])}

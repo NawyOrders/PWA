@@ -10,7 +10,7 @@ vi.mock("@/components/providers", async (original) => ({
 vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn(), push: vi.fn() }) }));
 
 const voucher = (over: Record<string, unknown> = {}) => ({
-  id: "v1", rewardId: "w1", titleAr: "خصم 50 جنيه", titleEn: "50 off", rewardType: "FixedDiscountVoucher",
+  id: "v1", rewardId: "w1", titleAr: "قسيمة الخصم", titleEn: "Discount voucher", rewardType: "FixedDiscountVoucher",
   pointsSpent: 200, menuItemId: null, itemSizeId: null, discountValue: 50, maxDiscountAmount: null,
   minOrderSubTotal: 150, status: "Available", expiresAtUtc: null, redeemedAtUtc: "2026-11-20T10:00:00Z", ...over,
 });
@@ -53,14 +53,14 @@ describe("LoyaltyRedemptionsView", () => {
   it("opens on the available vouchers, each with its terms and a way into the cart", async () => {
     render(<LoyaltyRedemptionsView />);
 
-    expect(await screen.findByText("خصم 50 جنيه")).toBeInTheDocument();
+    expect(await screen.findByText("قسيمة الخصم")).toBeInTheDocument();
     expect(screen.getByText("حد أدنى 150 ج.م · بدون تاريخ انتهاء")).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "استخدم في السلة الآن" })[0]).toHaveAttribute("href", "/cart");
   });
 
   it("switches to the status the customer picked", async () => {
     render(<LoyaltyRedemptionsView />);
-    await screen.findByText("خصم 50 جنيه");
+    await screen.findByText("قسيمة الخصم");
 
     fireEvent.click(screen.getByRole("tab", { name: "مستردة (1)" }));
 
@@ -72,7 +72,7 @@ describe("LoyaltyRedemptionsView", () => {
   it("says a status is empty instead of showing a blank list", async () => {
     byStatus.Consumed = [];
     render(<LoyaltyRedemptionsView />);
-    await screen.findByText("خصم 50 جنيه");
+    await screen.findByText("قسيمة الخصم");
 
     fireEvent.click(screen.getByRole("tab", { name: "مستخدمة (0)" }));
 
@@ -91,6 +91,6 @@ describe("LoyaltyRedemptionsView", () => {
     expect(await screen.findByText("تعذر تحميل القسائم")).toBeInTheDocument();
     fail = false;
     fireEvent.click(screen.getByRole("button", { name: "إعادة المحاولة" }));
-    expect(await screen.findByText("خصم 50 جنيه")).toBeInTheDocument();
+    expect(await screen.findByText("قسيمة الخصم")).toBeInTheDocument();
   });
 });

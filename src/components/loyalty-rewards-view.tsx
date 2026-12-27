@@ -41,10 +41,10 @@ export function RewardCatalogCard({
   const terms = rewardTermsText(reward, t);
 
   return (
-    <li className="card flex flex-col gap-3 p-3 sm:flex-row sm:items-stretch sm:gap-4 sm:p-4">
-      <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-[1rem] bg-cream-100 sm:aspect-square sm:w-28">
+    <li className="card flex items-stretch gap-3 p-3 sm:gap-4 sm:p-4">
+      <div className="relative size-20 shrink-0 overflow-hidden rounded-[1rem] bg-cream-100 sm:size-28">
         {image ? (
-          <Image src={image} alt="" fill sizes="(max-width: 640px) 100vw, 112px" className="object-cover" unoptimized={bypassImageOptimizer(image)} />
+          <Image src={image} alt="" fill sizes="80px" className="object-cover" unoptimized={bypassImageOptimizer(image)} />
         ) : (
           <span className="grid h-full w-full place-items-center text-brand/45">
             <Gift className="size-8" strokeWidth={1.6} />
