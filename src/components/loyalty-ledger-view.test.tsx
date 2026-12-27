@@ -87,6 +87,22 @@ describe("LoyaltyLedgerView", () => {
     expect(calls.some((p) => p.includes("direction=Debit") && !p.includes("cursor="))).toBe(true);
   });
 
+  it("the type chips send the server's own type and restart the cursor", async () => {
+    routes = (path) => {
+      if (path.includes("type=ReferralBonus")) return json({ items: [tx("r1", 50, { type: "ReferralBonus" })], hasMore: false, nextCursor: null });
+      return json({ items: [tx("a1", 30)], hasMore: false, nextCursor: null });
+    };
+    render(<LoyaltyLedgerView />);
+    await screen.findByText("عملية a1");
+
+    fireEvent.click(screen.getByRole("button", { name: "دعوة صديق" }));
+
+    expect(await screen.findByText("عملية r1")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "دعوة صديق" })).toHaveAttribute("aria-pressed", "true");
+    const calls = (ctx.authFetch as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0] as string);
+    expect(calls.some((path) => path.includes("type=ReferralBonus") && !path.includes("cursor="))).toBe(true);
+  });
+
   it("load more sends the server cursor and appends the next page", async () => {
     routes = (path) =>
       path.includes("cursor=CUR1")

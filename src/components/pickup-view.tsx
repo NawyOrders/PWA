@@ -8,10 +8,11 @@ import { itemsLabel } from "@/lib/plural";
 import { CheckoutShell, Button } from "@/components/ui";
 import { formatPrice } from "@/lib/data";
 import { branchHoursLabel } from "@/lib/branding";
+import { LoyaltyCheckout } from "@/components/loyalty-checkout";
 
 export function PickupView() {
   const router = useRouter();
-  const { fulfilment, setFulfilment, count, t, lang, addresses, selectedAddressId, selectedBranchId, coupon, branches, checkoutTotals } = useApp();
+  const { fulfilment, setFulfilment, count, t, lang, addresses, selectedAddressId, selectedBranchId, coupon, branches, checkoutTotals, loyaltyEnabled, loggedIn } = useApp();
   const branch = branches.find((item) => item.id === selectedBranchId) ?? branches[0];
   const selectedAddress = addresses.find((address) => address.id === selectedAddressId) ?? null;
   const deliveryAddress = selectedAddress
@@ -137,6 +138,12 @@ export function PickupView() {
               })}
             </div>
           </section>
+
+          {loyaltyEnabled && loggedIn && count > 0 ? (
+            <section className="card p-4 sm:p-5">
+              <LoyaltyCheckout delivery={fulfilment === "delivery"} />
+            </section>
+          ) : null}
 
           <section className="card p-4 sm:p-5">
             <div className="flex items-center justify-between gap-3">

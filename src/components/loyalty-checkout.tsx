@@ -3,47 +3,55 @@
 import { Coins, Ticket } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "@/components/providers";
+import { useCartPointsPreview } from "@/hooks/use-cart-points-preview";
+import { rewardDiscountText } from "@/lib/loyalty-copy";
 import {
   checkVoucherEligibility,
-  loyaltyApi,
   localized,
-  type CartPointsPreview,
+  loyaltyApi,
   type Redemption,
 } from "@/lib/loyalty";
 
-// Cart points estimate, upsell nudge and the checkout voucher picker
+// Cart points estimate, upsell nudge and the checkout voucher picker.
+// The chosen voucher lives in the app's own persisted state, so a reload on any
+// checkout step keeps it and the server quote keeps pricing it.
 export function LoyaltyCheckout({ delivery }: { delivery: boolean }) {
   const {
     authFetch, loyaltyEnabled, loggedIn, lang, t, subtotal, lines, productById, coupon, couponDiscount,
     deliveryFee, rewardRedemptionId, setRewardRedemptionId, loyaltyDashboard, loyaltyDashboardFailed,
   } = useApp();
-  const [preview, setPreview] = useState<CartPointsPreview | null>(null);
+  const preview = useCartPointsPreview();
   const [vouchers, setVouchers] = useState<Redemption[]>([]);
+  const [listed, setListed] = useState(false);
   // Production gates the voucher reconciliation on a loaded dashboard; the shared
   // source is that dashboard now, so the flag is derived from it rather than fetched.
   const allowStacking = loyaltyDashboard?.allowStackingWithCoupons === true;
   const dashboardLoaded = loyaltyDashboard !== null || loyaltyDashboardFailed;
   const active = loyaltyEnabled && loggedIn && subtotal > 0;
 
-  // The estimate is debounced: typing in the cart must not fire a request per tap
   useEffect(() => {
-    if (!active) return;
+    if (!active) {
+      setVouchers([]);
+      setListed(false);
+      return;
+    }
     let stale = false;
-    const timer = setTimeout(() => {
-      loyaltyApi
-        .previewCart(authFetch, { subTotal: subtotal, productDiscountAmount: coupon ? couponDiscount : 0, hasCouponApplied: Boolean(coupon) })
-        .then((data) => { if (!stale) setPreview(data); })
-        .catch(() => { if (!stale) setPreview(null); });
-    }, 400);
-    return () => { stale = true; clearTimeout(timer); };
-  }, [active, authFetch, subtotal, coupon, couponDiscount]);
+    loyaltyApi
+      .redemptions(authFetch, "Available")
+      .then((list) => {
+        if (stale) return;
+        setVouchers(list);
+        setListed(true);
+      })
+      .catch(() => {
+        if (stale) return;
+        setVouchers([]);
+        setListed(false);
+      });
 
-  useEffect(() => {
-    if (!active) return;
-    let stale = false;
-    loyaltyApi.redemptions(authFetch, "Available").then((list) => { if (!stale) setVouchers(list); }).catch(() => { if (!stale) setVouchers([]); });
-
-    return () => { stale = true; };
+    return () => {
+      stale = true;
+    };
   }, [active, authFetch]);
 
   const cartItems = useMemo(
@@ -70,12 +78,14 @@ export function LoyaltyCheckout({ delivery }: { delivery: boolean }) {
     [vouchers, subtotal, cartItems, delivery, deliveryFee, coupon, allowStacking, preview?.redemptionStackingBlockedByCoupon],
   );
 
-  // A selected voucher that stopped being valid (coupon added, item removed) is dropped once dashboard stacking policy is known
+  // A selected voucher that stopped being valid (coupon added, item removed) is
+  // dropped once dashboard stacking policy is known; one the server no longer
+  // lists is dropped as soon as the list itself is known.
   useEffect(() => {
     if (!rewardRedemptionId || !dashboardLoaded) return;
     const found = checks.find((entry) => entry.voucher.id === rewardRedemptionId);
-    if (vouchers.length > 0 && (!found || !found.result.ok)) setRewardRedemptionId(null);
-  }, [checks, vouchers.length, dashboardLoaded, rewardRedemptionId, setRewardRedemptionId]);
+    if (listed && (!found || !found.result.ok)) setRewardRedemptionId(null);
+  }, [checks, listed, dashboardLoaded, rewardRedemptionId, setRewardRedemptionId]);
 
   if (!active) return null;
 
@@ -100,26 +110,53 @@ export function LoyaltyCheckout({ delivery }: { delivery: boolean }) {
 
       {checks.length > 0 ? (
         <fieldset>
-          <legend className="flex items-center gap-2 text-xs font-extrabold"><Ticket className="size-4" />{t("استخدم قسيمة نقاط")}</legend>
+          <div className="flex items-center justify-between gap-2">
+            <legend className="flex items-center gap-2 text-xs font-extrabold">
+              <Ticket className="size-4" />
+              {t("اختر قسيمة ولاء")}
+            </legend>
+            <span className="text-[10px] font-semibold text-muted">{t("محفوظة حتى مع Refresh")}</span>
+          </div>
           <div className="mt-2 space-y-2">
-            {checks.map(({ voucher, result }) => (
-              <label key={voucher.id} className={`flex items-start gap-2 rounded-xl border border-line px-3 py-2 text-start text-xs ${result.ok ? "" : "opacity-60"}`}>
-                <input
-                  type="radio"
-                  name="loyalty-voucher"
-                  checked={rewardRedemptionId === voucher.id}
-                  disabled={!result.ok}
-                  onChange={() => setRewardRedemptionId(voucher.id)}
-                  className="mt-0.5"
-                />
-                <span>
-                  <span className="font-bold">{localized(lang, voucher.titleAr, voucher.titleEn)}</span>
-                  {!result.ok ? <span className="block text-[11px] text-muted">{t(result.reason)}</span> : null}
-                </span>
-              </label>
-            ))}
+            {checks.map(({ voucher, result }) => {
+              const picked = rewardRedemptionId === voucher.id;
+              return (
+                <label
+                  key={voucher.id}
+                  className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-start text-xs ${
+                    picked ? "border-brand bg-brand-soft/60" : "border-line"
+                  } ${result.ok ? "" : "opacity-60"}`}
+                >
+                  <input
+                    type="radio"
+                    name="loyalty-voucher"
+                    checked={picked}
+                    disabled={!result.ok}
+                    onChange={() => setRewardRedemptionId(voucher.id)}
+                    className="mt-0.5"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="truncate font-bold">{localized(lang, voucher.titleAr, voucher.titleEn)}</span>
+                      <span className="shrink-0 text-[11px] font-extrabold text-success" dir="ltr">
+                        {rewardDiscountText(voucher, t, lang)}
+                      </span>
+                    </span>
+                    <span className="mt-0.5 block text-[11px] text-muted">
+                      {result.ok
+                        ? picked
+                          ? t("مطبّقة على طلبك")
+                          : t("متاحة للاستخدام")
+                        : t(result.reason)}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
             {rewardRedemptionId ? (
-              <button type="button" onClick={() => setRewardRedemptionId(null)} className="text-[11px] font-bold text-brand">{t("إلغاء القسيمة")}</button>
+              <button type="button" onClick={() => setRewardRedemptionId(null)} className="text-[11px] font-bold text-brand">
+                {t("إلغاء القسيمة")}
+              </button>
             ) : null}
           </div>
         </fieldset>

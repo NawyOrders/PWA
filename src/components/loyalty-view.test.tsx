@@ -126,6 +126,55 @@ describe("LoyaltyView", () => {
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "60");
   });
 
+  it("renders the tier and streak cards from the dashboard, with the streak's own deadline", async () => {
+    routes = (path) =>
+      path.startsWith("/api/v1/loyalty/dashboard")
+        ? json(dashboard({
+            tier: {
+              currentTier: { code: "silver", nameAr: "المستوى الفضي", nameEn: "Silver", minLifetimePoints: 0, multiplier: 1.25 },
+              nextTier: { code: "gold", nameAr: "ذهبي", nameEn: "Gold", minLifetimePoints: 1500, multiplier: 1.5 },
+              pointsNeededForNextTier: 880,
+              progressPercentage: 41,
+              lifetimePointsEarned: 620,
+            },
+            streak: {
+              isEnabled: true,
+              currentStreakCount: 3,
+              currentBadgeNameAr: "شعلة حماسية",
+              currentBadgeNameEn: null,
+              currentMultiplier: 1.25,
+              freezeShieldsCount: 1,
+              currentWindowDeadlineUtc: new Date(Date.now() + 2 * 86_400_000 + 6 * 3_600_000).toISOString(),
+              nextMilestone: { requiredStreak: 5, ordersRemaining: 2, bonusPoints: 150 },
+            },
+          }))
+        : json({ items: [], hasMore: false, nextCursor: null });
+    render(<LoyaltyView />);
+
+    expect(await screen.findByTestId("tier-card")).toHaveTextContent("المستوى الفضي");
+    expect(screen.getByText("مضاعف النقاط الحالي: 1.25x")).toBeInTheDocument();
+    expect(screen.getByTestId("tier-card")).toHaveTextContent("باقي 880 نقطة للترقية");
+    expect(screen.getByTestId("streak-card")).toHaveTextContent("3 طلبات متتالية");
+    expect(screen.getByText("1 درع حماية")).toBeInTheDocument();
+    expect(screen.getByText("باقي 2 طلب للمحطة الجاية (+150 نقطة)")).toBeInTheDocument();
+    expect(screen.getByText(/تنتهي خلال 2 يوم/)).toBeInTheDocument();
+  });
+
+  it("shares the invite code as a registration link where the browser can share", async () => {
+    const share = vi.fn(async () => {});
+    Object.defineProperty(navigator, "share", { value: share, configurable: true });
+    render(<LoyaltyView />);
+    await screen.findByTestId("points-balance");
+
+    fireEvent.click(screen.getByRole("button", { name: "مشاركة الكود" }));
+
+    await waitFor(() => expect(share).toHaveBeenCalled());
+    const payload = share.mock.calls[0][0] as unknown as { url: string };
+    expect(payload.url).toContain("/register?ref=NAWY8F2K");
+    // @ts-expect-error the test installed the share sheet itself
+    delete navigator.share;
+  });
+
   it("renders server text as text, and drops non-https reward images", async () => {
     routes = (path) =>
       path.startsWith("/api/v1/loyalty/dashboard")

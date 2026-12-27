@@ -429,6 +429,20 @@ describe("AppProvider — discounts and notes", () => {
     expect(reloaded.result.current.coupon).toBe("PABLO20");
   });
 
+  it("keeps the chosen points voucher after a reload, and forgets it when the basket is cleared", async () => {
+    const first = await app();
+    act(() => first.result.current.setRewardRedemptionId("v1"));
+    await waitFor(() => expect(localStorage.getItem(storageKeys.rewardRedemption)).toContain("v1"));
+    first.unmount();
+
+    const reloaded = await app();
+    await waitFor(() => expect(reloaded.result.current.rewardRedemptionId).toBe("v1"));
+
+    act(() => reloaded.result.current.clearCart());
+    await waitFor(() => expect(reloaded.result.current.rewardRedemptionId).toBeNull());
+    expect(localStorage.getItem(storageKeys.rewardRedemption)).toBe("null");
+  });
+
   it("retries a failed checkout with the same Idempotency-Key, and a refused one with a new key", async () => {
     liveCoupons();
     const { orderApi } = await import("@/lib/tenant-orders");

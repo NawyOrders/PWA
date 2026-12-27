@@ -823,14 +823,20 @@ export function AppProvider({
     liveTransport ? [] : seedOrders,
     decodeOrders,
   );
-  const [rewardRedemptionId, setRewardRedemptionIdState] = useState<string | null>(null);
+  // The chosen points voucher outlives a reload: a checkout step the customer
+  // refreshes keeps the discount the server already quoted for it.
+  const [rewardRedemptionId, setRewardRedemptionIdState, rewardRedemptionReady] = usePersistentState<string | null>(
+    storageKeys.rewardRedemption,
+    null,
+    decodeCoupon,
+  );
   const [rewardVoucher, setRewardVoucher] = useState<Redemption | null>(null);
   const setRewardRedemptionId = useCallback(
     (id: string | null, voucher?: Redemption | null) => {
       setRewardRedemptionIdState(id);
       setRewardVoucher(id ? (voucher ?? null) : null);
     },
-    [],
+    [setRewardRedemptionIdState],
   );
   const [loyaltyDashboard, setLoyaltyDashboard] = useState<LoyaltyDashboard | null>(null);
   const [loyaltyDashboardFailed, setLoyaltyDashboardFailed] = useState(false);
@@ -912,6 +918,7 @@ export function AppProvider({
     deliveryDetailsReady &&
     ordersReady &&
     couponReady &&
+    rewardRedemptionReady &&
     orderNoteReady &&
     profileReady &&
     pointsReady &&
