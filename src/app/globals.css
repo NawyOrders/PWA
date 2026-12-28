@@ -426,6 +426,12 @@
     background-color: #14120f;
   }
 
+  /* A display map never swallows the page's own scrolling */
+  .leaflet-host.is-static,
+  .leaflet-host.is-static .leaflet-container {
+    touch-action: pan-y;
+  }
+
   /* OSM has no free dark basemap, so the light tiles are inverted for the dark picker. */
   .leaflet-host.is-dark .leaflet-tile-pane {
     filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.96) saturate(0.55);
