@@ -83,6 +83,14 @@ describe("DeliveryView — an account with no address yet", () => {
     expect(screen.queryByText("العناوين المحفوظة")).toBeNull();
     expect(screen.queryByText("تغيير العنوان")).toBeNull();
   });
+
+  it("hides the building, floor and flat fields until there is an address", () => {
+    render(<DeliveryView />);
+
+    expect(screen.queryByText("رقم العمارة")).toBeNull();
+    expect(screen.queryByText("الدور")).toBeNull();
+    expect(screen.queryByText("رقم الشقة")).toBeNull();
+  });
 });
 
 describe("DeliveryView — once the account has an address", () => {
@@ -101,5 +109,13 @@ describe("DeliveryView — once the account has an address", () => {
 
     expect(summaryProps.at(-1)).toMatchObject({ ctaDisabled: false });
     expect(summaryProps.at(-1)?.note).toBe("هتختار طريقة الدفع في الخطوة الجاية.");
+  });
+
+  it("brings the building, floor and flat fields back with the address", () => {
+    render(<DeliveryView />);
+
+    expect(screen.getByText("رقم العمارة")).toBeInTheDocument();
+    expect(screen.getByText("الدور")).toBeInTheDocument();
+    expect(screen.getByText("رقم الشقة")).toBeInTheDocument();
   });
 });

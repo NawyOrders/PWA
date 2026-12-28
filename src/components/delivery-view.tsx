@@ -116,6 +116,8 @@ export function DeliveryView() {
               </div>
             )}
 
+            {/* The building, floor and flat belong to an address: no address, no fields */}
+            {selected ? (
             <div className="motion-stagger mt-4 grid grid-cols-3 gap-2.5 lg:gap-3">
               <label className="block">
                 <span className="mb-1.5 block text-[11px] font-semibold text-muted">{t("رقم العمارة")}</span>
@@ -142,6 +144,7 @@ export function DeliveryView() {
                 />
               </label>
             </div>
+            ) : null}
           </div>
 
           <div className="card p-4 lg:p-6">
