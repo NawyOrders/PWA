@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Bike, Clock3, MapPin, NotebookPen, Pencil, Phone, ShieldCheck } from "lucide-react";
+import { Bike, Clock3, MapPin, MapPinPlus, NotebookPen, Pencil, Phone, ShieldCheck } from "lucide-react";
 import { useApp } from "@/components/providers";
 import { itemsLabel } from "@/lib/plural";
 import { CartSummary } from "@/components/cart-summary";
 import { LocationPicker } from "@/components/location-picker";
-import { CheckoutShell } from "@/components/ui";
+import { Button, CheckoutShell } from "@/components/ui";
 
 export function DeliveryView() {
   const {
@@ -59,42 +59,62 @@ export function DeliveryView() {
                 {t("عنوان التوصيل")}
               </h2>
               <div className="flex items-center gap-3">
-                <Link
-                  href="/addresses"
-                  className="text-[11px] font-bold text-ink/70 underline-offset-4 transition hover:text-brand hover:underline"
-                >
-                  {t("العناوين المحفوظة")}
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => setPickerOpen(true)}
-                  className="flex items-center gap-1 text-[11px] font-bold text-brand transition hover:text-brand-dark"
-                >
-                  <Pencil className="size-3.5" />
-                  {t("تغيير العنوان")}
-                </button>
+                {addresses.length > 0 ? (
+                  <Link
+                    href="/addresses"
+                    className="text-[11px] font-bold text-ink/70 underline-offset-4 transition hover:text-brand hover:underline"
+                  >
+                    {t("العناوين المحفوظة")}
+                  </Link>
+                ) : null}
+                {/* With no address yet the card below carries the one action there is */}
+                {selected ? (
+                  <button
+                    type="button"
+                    onClick={() => setPickerOpen(true)}
+                    className="flex items-center gap-1 text-[11px] font-bold text-brand transition hover:text-brand-dark"
+                  >
+                    <Pencil className="size-3.5" />
+                    {t("تغيير العنوان")}
+                  </button>
+                ) : null}
               </div>
             </div>
 
-            <div className="mt-4 flex items-start gap-3 rounded-2xl border border-brand/30 bg-brand-soft/35 p-4">
-              <span className="mt-1 grid size-4 shrink-0 place-items-center rounded-full border-2 border-brand">
-                <span className="size-2 rounded-full bg-brand" />
-              </span>
-              <div className="flex-1 text-start">
-                <p className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="rounded-full bg-white px-2.5 py-0.5 font-bold text-ink">
-                    {selected ? t(selected.title) : t("اختار عنوانك")}
-                  </span>
-                  <span className="text-[10px] text-muted">{t("العنوان المحدد")}</span>
-                </p>
-                <p className="mt-2 text-sm font-extrabold lg:text-base">
-                  {selected ? t(selected.area) : t("مفيش عنوان محدد لسه")}
-                </p>
-                <p className="mt-1 text-[11px] leading-5 text-muted">
-                  {selected ? t(selected.detail) : t("اضغط لاختيار عنوان التوصيل")}
-                </p>
+            {selected ? (
+              <div className="mt-4 flex items-start gap-3 rounded-2xl border border-brand/30 bg-brand-soft/35 p-4">
+                <span className="mt-1 grid size-4 shrink-0 place-items-center rounded-full border-2 border-brand">
+                  <span className="size-2 rounded-full bg-brand" />
+                </span>
+                <div className="flex-1 text-start">
+                  <p className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="rounded-full bg-white px-2.5 py-0.5 font-bold text-ink">{t(selected.title)}</span>
+                    <span className="text-[10px] text-muted">{t("العنوان المحدد")}</span>
+                  </p>
+                  <p className="mt-2 text-sm font-extrabold lg:text-base">{t(selected.area)}</p>
+                  <p className="mt-1 text-[11px] leading-5 text-muted">{t(selected.detail)}</p>
+                </div>
               </div>
-            </div>
+            ) : (
+              // No address on the account yet: the card is the way to add one, and
+              // it becomes the address the moment the picker saves it
+              <div
+                data-testid="no-address"
+                className="mt-4 rounded-2xl border border-dashed border-brand/45 bg-brand-soft/30 px-4 py-5 text-center"
+              >
+                <span className="mx-auto grid size-12 place-items-center rounded-full bg-white text-brand shadow-soft">
+                  <MapPinPlus className="size-6" strokeWidth={1.8} />
+                </span>
+                <p className="mt-3 text-sm font-extrabold">{t("لسه مفيش عنوان توصيل")}</p>
+                <p className="mx-auto mt-1 max-w-[22rem] text-[11px] leading-5 text-muted">
+                  {t("حدد عنوانك على الخريطة مرة واحدة، وهنحفظه لك للمرات الجاية.")}
+                </p>
+                <Button size="md" className="mt-4 w-full sm:w-auto sm:px-7" onClick={() => setPickerOpen(true)}>
+                  <MapPinPlus className="size-4" />
+                  {t("أضف عنوان التوصيل")}
+                </Button>
+              </div>
+            )}
 
             <div className="motion-stagger mt-4 grid grid-cols-3 gap-2.5 lg:gap-3">
               <label className="block">
@@ -219,7 +239,12 @@ export function DeliveryView() {
           showLoyalty
           ctaLabel="المتابعة للدفع"
           ctaHref="/checkout/payment"
-          note="هتختار طريقة الدفع في الخطوة الجاية."
+          ctaDisabled={!selected}
+          note={
+            selected
+              ? "هتختار طريقة الدفع في الخطوة الجاية."
+              : "ضيف عنوان التوصيل الأول عشان تكمل للدفع."
+          }
         />
       }
     />

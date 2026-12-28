@@ -419,6 +419,11 @@ const en: Record<string, string> = {
   "الرجوع للسلة": "Back to cart",
   "المتابعة للدفع": "Continue to payment",
   "هتختار طريقة الدفع في الخطوة الجاية.": "You'll choose a payment method in the next step.",
+  "لسه مفيش عنوان توصيل": "No delivery address yet",
+  "حدد عنوانك على الخريطة مرة واحدة، وهنحفظه لك للمرات الجاية.": "Set your address on the map once and we will keep it for next time.",
+  "أضف عنوان التوصيل": "Add a delivery address",
+  "ضيف عنوان التوصيل الأول عشان تكمل للدفع.": "Add your delivery address first to continue to payment.",
+
   "نوصل طلبك لحد عندك": "Delivered right to your door",
   "أكد عنوانك وبيانات التواصل قبل ما تكمل للدفع.": "Confirm your address and contact details before payment.",
   "عنوان التوصيل": "Delivery address",
