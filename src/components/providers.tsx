@@ -842,10 +842,11 @@ export function AppProvider({
   const [loyaltyDashboardFailed, setLoyaltyDashboardFailed] = useState(false);
   const loyaltyLoadedFor = useRef<string | null>(null);
   const loyaltyAutoRetried = useRef(false);
-  // The basket belongs to the account that built it, so the browser remembers
-  // whose basket this is. Null means nobody has claimed it: a guest basket.
-  const [cartOwner, setCartOwner, cartOwnerReady] = usePersistentState<string | null>(
-    storageKeys.cartOwner,
+  // The basket, the checkout contact fields and the order note belong to the
+  // account that filled them, so the browser remembers whose data this is.
+  // Null means nobody has claimed it yet: a guest's own input.
+  const [accountOwner, setAccountOwner, accountOwnerReady] = usePersistentState<string | null>(
+    storageKeys.accountOwner,
     null,
     decodeCoupon,
   );
@@ -926,7 +927,7 @@ export function AppProvider({
     ordersReady &&
     couponReady &&
     rewardRedemptionReady &&
-    cartOwnerReady &&
+    accountOwnerReady &&
     orderNoteReady &&
     profileReady &&
     pointsReady &&
@@ -1632,6 +1633,23 @@ export function AppProvider({
     [toast, t, setLines, setCoupon, setOrderNote, setRewardRedemptionId],
   );
 
+  // Everything this browser keeps for one customer, dropped in one place so a
+  // new account never inherits a field of the last one's checkout
+  const releaseAccountData = useCallback(
+    (next: { fullName: string; phoneNumber: string } | null) => {
+      clearCart(true);
+      setDeliveryDetails({
+        ...emptyDeliveryDetails,
+        ...(next ? { name: next.fullName, phone: next.phoneNumber } : {}),
+      });
+      setOrderNote("");
+      // Favourites are this device's own list until another account arrives;
+      // they are dropped for that account, not for the sign-out itself
+      if (next) setFavorites([]);
+    },
+    [clearCart, setDeliveryDetails, setOrderNote, setFavorites],
+  );
+
   const updateProfile = useCallback(
     (patch: Partial<Profile>) => {
       setProfile((current) => ({ ...current, ...patch }));
@@ -1782,10 +1800,10 @@ export function AppProvider({
       setAddresses([]);
       setSelectedAddressId(null);
     }
-    // The basket and the discounts on it belonged to that customer too, and a
-    // guest must never find them here after someone else signs in
-    clearCart(true);
-    setCartOwner(null);
+    // The basket, its discounts, the checkout contact fields and the note all
+    // belonged to that customer: a guest must never find them here
+    releaseAccountData(null);
+    setAccountOwner(null);
     // The account belonged to that customer
     setProfile(seedProfile);
     // And the same for what they saved: their history stays in their own slot // for their
@@ -1808,11 +1826,11 @@ export function AppProvider({
     setProfile,
     releaseLocalAccount,
     authFetch,
-    clearCart,
-    setCartOwner,
+    releaseAccountData,
+    setAccountOwner,
   ]);
 
-  // One rule for whose basket this is, applied wherever the session changes:
+  // One rule for whose data this is, applied wherever the session changes:
   // a guest basket is adopted by the account that signs in, a basket left behind
   // by another account is dropped, and a basket whose owner has signed out is
   // never shown to the next visitor. The demo transport has no accounts to tell
@@ -1822,16 +1840,17 @@ export function AppProvider({
     // A session that is still being refreshed or recovered has not ended
     if (sessionStatus === "refreshing" || sessionStatus === "recovering") return;
     if (customer) {
-      if (cartOwner === customer.customerId) return;
-      if (cartOwner !== null) clearCart(true);
-      setCartOwner(customer.customerId);
+      if (accountOwner === customer.customerId) return;
+      // Another account's basket, contact fields and note must never surface here
+      if (accountOwner !== null) releaseAccountData(customer);
+      setAccountOwner(customer.customerId);
       return;
     }
-    if (cartOwner !== null) {
-      clearCart(true);
-      setCartOwner(null);
+    if (accountOwner !== null) {
+      releaseAccountData(null);
+      setAccountOwner(null);
     }
-  }, [ready, customer, sessionStatus, cartOwner, clearCart, setCartOwner]);
+  }, [ready, customer, sessionStatus, accountOwner, releaseAccountData, setAccountOwner]);
 
   const addAddress = useCallback(
     async (address: SavedAddress): Promise<SavedAddress | null> => {
