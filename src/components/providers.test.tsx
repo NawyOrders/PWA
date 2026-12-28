@@ -2055,7 +2055,7 @@ describe("AppProvider — whose basket it is", () => {
     expect(result.current.count).toBe(0);
     expect(result.current.coupon).toBeNull();
     expect(result.current.rewardRedemptionId).toBeNull();
-    expect(localStorage.getItem(storageKeys.cartOwner)).toBe("null");
+    expect(localStorage.getItem(storageKeys.accountOwner)).toBe("null");
   });
 
   it("never shows one account's basket to the next account", async () => {
@@ -2065,7 +2065,7 @@ describe("AppProvider — whose basket it is", () => {
     const { result } = await app();
     await waitFor(() => expect(result.current.sessionStatus).toBe("active"));
     await waitFor(() => expect(result.current.lines.length).toBe(seedCart.length));
-    await waitFor(() => expect(localStorage.getItem(storageKeys.cartOwner)).toContain("customer-1"));
+    await waitFor(() => expect(localStorage.getItem(storageKeys.accountOwner)).toContain("customer-1"));
 
     // A second account signs in on the same browser without a clean logout
     act(() =>
@@ -2074,7 +2074,56 @@ describe("AppProvider — whose basket it is", () => {
 
     await waitFor(() => expect(result.current.lines).toHaveLength(0));
     expect(result.current.count).toBe(0);
-    expect(localStorage.getItem(storageKeys.cartOwner)).toContain("customer-2");
+    expect(localStorage.getItem(storageKeys.accountOwner)).toContain("customer-2");
+  });
+
+  it("shows the new account's contact details and never the last account's", async () => {
+    localStorage.setItem(
+      storageKeys.deliveryDetails,
+      JSON.stringify({ building: "12", floor: "2", apartment: "8", name: "omar salem", phone: "+201021087077", instructions: "من غير بصل" }),
+    );
+    localStorage.setItem(storageKeys.orderNote, JSON.stringify("عندي حساسية"));
+
+    const { result } = await app();
+    await waitFor(() => expect(result.current.ready).toBe(true));
+
+    // The first account signs in and the checkout form becomes theirs
+    act(() => result.current.login(sessionPayload()));
+    await waitFor(() => expect(localStorage.getItem(storageKeys.accountOwner)).toContain("customer-1"));
+
+    // A second account signs in on the same browser
+    act(() =>
+      result.current.login(
+        sessionPayload({ customerId: "customer-2", phoneNumber: "+201099999999", fullName: "Mona Adel" }),
+      ),
+    );
+
+    await waitFor(() => expect(result.current.deliveryDetails.name).toBe("Mona Adel"));
+    expect(result.current.deliveryDetails.phone).toBe("+201099999999");
+    // The previous account's address and note are gone, not merged in
+    expect(result.current.deliveryDetails.building).toBe("");
+    expect(result.current.deliveryDetails.floor).toBe("");
+    expect(result.current.deliveryDetails.instructions).toBe("");
+    expect(result.current.orderNote).toBe("");
+  });
+
+  it("keeps a guest's own typed contact details when that guest signs in", async () => {
+    localStorage.setItem(
+      storageKeys.deliveryDetails,
+      JSON.stringify({ building: "5", floor: "3", apartment: "1", name: "منى", phone: "+201011111111", instructions: "الجرس بايظ" }),
+    );
+
+    const { result } = await app();
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    expect(result.current.deliveryDetails.name).toBe("منى");
+
+    act(() => result.current.login(sessionPayload()));
+
+    await waitFor(() => expect(localStorage.getItem(storageKeys.accountOwner)).toContain("customer-1"));
+    // Their own input carries into their own account
+    expect(result.current.deliveryDetails.name).toBe("منى");
+    expect(result.current.deliveryDetails.building).toBe("5");
+    expect(result.current.deliveryDetails.instructions).toBe("الجرس بايظ");
   });
 
   it("carries a basket built before signing in into the account, and keeps it there", async () => {
@@ -2085,7 +2134,7 @@ describe("AppProvider — whose basket it is", () => {
 
     act(() => guest.result.current.login(sessionPayload()));
 
-    await waitFor(() => expect(localStorage.getItem(storageKeys.cartOwner)).toContain("customer-1"));
+    await waitFor(() => expect(localStorage.getItem(storageKeys.accountOwner)).toContain("customer-1"));
     expect(guest.result.current.lines.length).toBe(seedCart.length);
 
     // The same account coming back finds its own basket
