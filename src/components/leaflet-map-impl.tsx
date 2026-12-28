@@ -152,12 +152,15 @@ export function LeafletMap({
     const host = hostRef.current;
     if (!host) return;
 
+    // A display map (interactive={false}) shows the place and the route and
+    // nothing else: every gesture that could move or zoom it is off, so a swipe
+    // over it scrolls the page. The attribution stays: the tiles require it.
     const map = L.map(host, {
       center,
       zoom,
       zoomControl: false,
       attributionControl: true,
-      scrollWheelZoom,
+      scrollWheelZoom: interactive && scrollWheelZoom,
       dragging: interactive,
       doubleClickZoom: interactive,
       boxZoom: interactive,
@@ -166,6 +169,12 @@ export function LeafletMap({
       inertia: interactive,
     });
     map.attributionControl.setPrefix(false);
+    if (!interactive) {
+      // Older Leaflet builds still carry a mobile tap handler
+      const legacyTap = (map as unknown as { tap?: { disable: () => void } }).tap;
+      legacyTap?.disable();
+      map.getContainer().classList.add("is-static");
+    }
     pendingMove.current = [center[0], center[1]];
 
     const tiles = L.tileLayer(TILES.url, {
@@ -223,12 +232,14 @@ export function LeafletMap({
     if (points.length > 1) {
       const bounds = L.latLngBounds(points);
       pendingMove.current = [bounds.getCenter().lat, bounds.getCenter().lng];
-      map.fitBounds(bounds, { padding: [46, 46] });
+      map.fitBounds(bounds, { padding: [64, 48] });
     } else {
       pendingMove.current = [center[0], center[1]];
       map.setView(center, zoom);
     }
     didFit.current = true;
+    // The host may have been measured before the first tiles arrived
+    map.invalidateSize();
   }, [fitToContent, markers, routes, center, zoom]);
 
   useEffect(() => {
@@ -279,7 +290,19 @@ export function LeafletMap({
         dashArray: route.dashed ? "10 12" : undefined,
       }).addTo(layer);
     }
+    // A pushed update redraws the route under a map that may have been laid out
+    // while the tab was hidden: re-measure rather than leave a blank canvas
+    mapRef.current?.invalidateSize();
   }, [routes]);
 
-  return <div ref={hostRef} role="application" aria-label={ariaLabel} className={`leaflet-host ${className}`} />;
+  return (
+    <div
+      ref={hostRef}
+      // An interactive map is an application; a display map is a picture of a
+      // place, and must not claim the reader's keyboard or gestures
+      role={interactive ? "application" : "img"}
+      aria-label={ariaLabel}
+      className={`leaflet-host ${className}`}
+    />
+  );
 }
