@@ -107,7 +107,8 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
       {showCartBar ? <div aria-hidden className="hidden h-28 lg:block" /> : null}
       {hideBottomNav ? null : <BottomNav />}
       {pathname === "/login" || pathname.startsWith("/offline") ? null : (
-        <ChatbotWidget />
+        // On a phone the launcher belongs to the home screen alone
+        <ChatbotWidget mobileHomeOnly={pathname !== "/"} />
       )}
       {loginPromptOpen ? <LoginRequiredDialog onClose={closeLoginPrompt} /> : null}
     </>
