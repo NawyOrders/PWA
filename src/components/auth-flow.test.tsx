@@ -10,6 +10,7 @@ import { MOCK_TEST_PHONES, authMock } from "@/lib/auth-mock";
 import { rememberLocalCustomer } from "@/lib/local-customers";
 import { orders as seedOrders, seedCart, seedFavorites } from "@/lib/data";
 import { localAccount, rememberLocalAccount } from "@/lib/local-accounts";
+import { clampPhoneInput } from "@/lib/phone-input";
 import { localCustomer } from "@/lib/local-customers";
 import { loginHref } from "@/lib/routes";
 import { storageKeys } from "@/lib/storage";
@@ -359,9 +360,10 @@ describe("the OTP login journey, in mock mode", () => {
         screen.getAllByRole("alert").map((element) => element.textContent),
       ).toContain("مفيش حساب بالموبيل ده، سجّل حساب جديد"),
     );
+    // The field keeps the number as it types it: national digits under the +20 prefix
     expect(
       (screen.getByLabelText("رقم الموبايل") as HTMLInputElement).value,
-    ).toBe(MOCK_TEST_PHONES.unknown);
+    ).toBe(clampPhoneInput(MOCK_TEST_PHONES.unknown));
     // The dead challenge is retired: the boxes go back to waiting for a new code
     await waitFor(() => expect(box(1)).toBeDisabled());
     expect(screen.getByRole("button", { name: "إرسال" })).toBeEnabled();
