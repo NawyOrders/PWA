@@ -12,12 +12,56 @@ import { orderApi } from "@/lib/tenant-orders";
 import { orderBackHref, orderBackLabelKey } from "@/lib/order-links";
 import { canonicalOrderRef } from "@/lib/order-ref";
 import { subscribeOrderUpdates, type OrderUpdateEvent } from "@/lib/order-events";
+import { isTerminalOrderStatus, normalizeOrderStatus, type OrderStatus } from "@/lib/orders-types";
 import type { Order } from "@/lib/data";
-import type { CustomerOrderDetails, CustomerOrderTracking } from "@/lib/orders-types";
+import type { CustomerOrderDetails, CustomerOrderTracking, TrackingStep } from "@/lib/orders-types";
 
 // The hub can send a status change and a payment change for the same order in
 // the same breath: one refetch answers both
 const COALESCE_MS = 250;
+
+// The tenant names its own steps, so a status is matched to a step by the words
+// the two vocabularies share; when none of them match, the first unfinished
+// step is the one this status reached.
+const STATUS_STEP_WORDS: Record<OrderStatus, readonly string[]> = {
+  New: ["new", "placed", "received", "confirmed", "accepted"],
+  Accepted: ["accepted", "confirmed", "approved", "placed"],
+  Preparing: ["preparing", "preparation", "prep", "inprogress", "kitchen"],
+  Ready: ["ready", "prepared", "readyforpickup"],
+  OutForDelivery: ["ontheway", "outfordelivery", "delivering", "delivery", "shipping", "pickedup"],
+  Completed: ["delivered", "completed", "done", "closed"],
+  Closed: ["delivered", "completed", "done", "closed"],
+  CancelledByRestaurant: [],
+  Rejected: [],
+};
+
+function stepWords(step: TrackingStep): string {
+  return `${step.key ?? ""}${step.titleEn ?? ""}`.toLowerCase().replace(/[^a-z]/g, "");
+}
+
+/**
+ * Where the bar should sit for a status the hub just pushed. The server's own
+ * steps replace this the moment the refetch answers; until then the customer
+ * sees the bar move with the status rather than after a round trip.
+ */
+export function stepsForStatus(steps: TrackingStep[], status: OrderStatus): TrackingStep[] {
+  if (!steps.length) return steps;
+  const words = STATUS_STEP_WORDS[status] ?? [];
+  let target = -1;
+  if (words.length) {
+    target = steps.findIndex((step) => {
+      const name = stepWords(step);
+      return name !== "" && words.some((word) => name.includes(word));
+    });
+  }
+  if (target < 0) target = steps.findIndex((step) => !step.isCompleted);
+  if (target < 0) return steps;
+  return steps.map((step, index) => ({
+    ...step,
+    isCompleted: index <= target,
+    isCurrent: index === target + 1,
+  }));
+}
 
 // Tracking has its own route, and it remembers where the user came from:
 // ?from=loyalty goes back to the hub, ?from=details back to that order, and
@@ -29,6 +73,9 @@ export function OrderTrackingScreen({ orderId }: { orderId: string }) {
   const [tracking, setTracking] = useState<CustomerOrderTracking | null>(null);
   const [detail, setDetail] = useState<CustomerOrderDetails | null>(null);
   const [failed, setFailed] = useState(false);
+  // Only the server can end the watch: an optimistic terminal status still has
+  // to be reconciled by the payload it schedules
+  const [serverTerminal, setServerTerminal] = useState(false);
 
   const local = orders.find((order) => order.orderId === orderId || order.id === orderId) ?? null;
 
@@ -41,6 +88,7 @@ export function OrderTrackingScreen({ orderId }: { orderId: string }) {
       try {
         const payload = await orderApi.tracking(orderId, authFetch);
         setTracking(payload);
+        setServerTerminal(payload.isTerminal === true || isTerminalOrderStatus(payload.status));
         if (!payload.items || payload.items.length === 0) {
           const full = await orderApi.details(orderId, authFetch).catch(() => null);
           setDetail(full);
@@ -82,6 +130,22 @@ export function OrderTrackingScreen({ orderId }: { orderId: string }) {
     return set;
   }, [orderId, local?.id, local?.orderId, tracking?.orderId, tracking?.orderNumber, tracking?.displayOrderNumber]);
 
+  // A status-bearing event moves the bar and the badge at once
+  const applyStatus = useCallback((raw: string | null) => {
+    const status = normalizeOrderStatus(raw);
+    if (!status) return;
+    setTracking((current) =>
+      current
+        ? {
+            ...current,
+            status,
+            isTerminal: current.isTerminal || isTerminalOrderStatus(status),
+            steps: stepsForStatus(current.steps ?? [], status),
+          }
+        : current,
+    );
+  }, []);
+
   const belongsToThisOrder = useCallback(
     (event: OrderUpdateEvent) =>
       refs.has(canonicalOrderRef(event.orderId)) ||
@@ -91,12 +155,13 @@ export function OrderTrackingScreen({ orderId }: { orderId: string }) {
 
   // A pushed update for the order on screen re-reads it. Nothing polls: when the
   // hub is quiet or down the page simply keeps what it has.
-  const finished = tracking?.isTerminal === true;
   useEffect(() => {
-    if (!ready || finished) return;
+    if (!ready || serverTerminal) return;
     let pending: ReturnType<typeof setTimeout> | null = null;
     const unsubscribe = subscribeOrderUpdates((event) => {
       if (!belongsToThisOrder(event)) return;
+      // The stepper moves now; the payload that follows corrects it
+      applyStatus(event.status);
       // A burst for the same order lands as one refetch
       if (pending) return;
       pending = setTimeout(() => {
@@ -112,7 +177,7 @@ export function OrderTrackingScreen({ orderId }: { orderId: string }) {
       unsubscribe();
       if (pending) clearTimeout(pending);
     };
-  }, [ready, finished, belongsToThisOrder, load]);
+  }, [ready, serverTerminal, belongsToThisOrder, applyStatus, load]);
 
   const backHref = orderBackHref(from, orderId);
   const backLabel = t(orderBackLabelKey(from));

@@ -26,7 +26,7 @@ import type { HubConnection } from "@microsoft/signalr";
 import { useApp } from "@/components/providers";
 import { authTransport } from "@/lib/api";
 import { startCustomerNotificationHub } from "@/lib/notifications-realtime";
-import { emitOrderUpdate, parseOrderUpdate } from "@/lib/order-events";
+import { emitOrderUpdate, orderReferenceOf, parseOrderUpdate } from "@/lib/order-events";
 import {
   notificationsApi,
   notificationText,
@@ -135,6 +135,21 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       if (!item.isRead) setUnreadCount((count) => count + 1);
       const text = notificationText(item, current.lang);
       toast(text.title || text.body || t("وصلك إشعار جديد"), "info");
+      // The same push that raised this notification also tells the tracking
+      // screen to re-read the order it is about. The notification carries no
+      // status of its own, so none is invented: the screen refetches.
+      const orderId = orderReferenceOf(item);
+      if (orderId) {
+        emitOrderUpdate({
+          eventId: `notification:${item.notificationId}`,
+          orderId,
+          orderNumber: null,
+          status: null,
+          paymentStatus: null,
+          requiresPaymentProofAction: false,
+          rejectionReason: null,
+        });
+      }
     },
     [t, toast],
   );

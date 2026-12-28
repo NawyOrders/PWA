@@ -52,6 +52,33 @@ export function parseOrderUpdate(raw: unknown): OrderUpdateEvent | null {
   };
 }
 
+/**
+ * The order a notification is about. A notification item names its subject in
+ * `referenceId` (with a reference type) or in the deep link it carries, and the
+ * tracking screen only ever sees the order id, so the two are reconciled here.
+ * No status is read from a notification: it says what happened, not what the
+ * order's state is now.
+ */
+export function orderReferenceOf(item: {
+  referenceType?: string | null;
+  referenceId?: string | null;
+  actionUrl?: string | null;
+}): string | null {
+  const type = text(item.referenceType)?.toLowerCase() ?? null;
+  const reference = text(item.referenceId);
+  if (reference && (!type || type.includes("order"))) return reference;
+
+  const fromLink = /\/orders\/([^/?#]+)/.exec(item.actionUrl ?? "");
+  if (fromLink) {
+    try {
+      return decodeURIComponent(fromLink[1]);
+    } catch {
+      return fromLink[1];
+    }
+  }
+  return null;
+}
+
 export function subscribeOrderUpdates(listener: Listener): () => void {
   listeners.add(listener);
   return () => {

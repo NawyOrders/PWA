@@ -21,13 +21,20 @@ vi.mock("@/lib/order-events", async (original) => {
 const jsonResponse = (data: unknown) =>
   new Response(JSON.stringify({ statusCode: 200, isSuccess: true, data, errors: null }), { status: 200 });
 
+const steps = [
+  { stepNumber: 1, key: "Confirmed", titleAr: "تم التأكيد", titleEn: "Confirmed", isCompleted: true, isCurrent: false, completedAtUtc: null, completedAtLocal: null },
+  { stepNumber: 2, key: "Preparing", titleAr: "جار التحضير", titleEn: "Preparing", isCompleted: true, isCurrent: false, completedAtUtc: null, completedAtLocal: null },
+  { stepNumber: 3, key: "OnTheWay", titleAr: "في الطريق", titleEn: "On the way", isCompleted: false, isCurrent: true, completedAtUtc: null, completedAtLocal: null },
+  { stepNumber: 4, key: "Delivered", titleAr: "تم التوصيل", titleEn: "Delivered", isCompleted: false, isCurrent: false, completedAtUtc: null, completedAtLocal: null },
+];
+
 const trackingPayload = (over: Record<string, unknown> = {}) => ({
   orderId: "order-1",
   orderNumber: "#ORD-20261204-0005",
-  status: "OutForDelivery",
+  status: "Preparing",
   isTerminal: false,
   items: [],
-  steps: [],
+  steps,
   subTotal: 70,
   deliveryFee: 0,
   discountAmount: 0,
@@ -79,8 +86,20 @@ vi.mock("next/link", () => ({
 // The tracking screen hands the order to the tracking view; this stub keeps the test
 // on the thing under test, which is where the back control points.
 vi.mock("@/components/order-tracking-view", () => ({
-  OrderTrackingView: ({ backHref, backLabel }: { backHref: string; backLabel: string }) => (
-    <a href={backHref}>{backLabel}</a>
+  OrderTrackingView: ({
+    backHref,
+    backLabel,
+    tracking,
+  }: {
+    backHref: string;
+    backLabel: string;
+    tracking: { status: string | null; steps: { isCompleted: boolean }[] };
+  }) => (
+    <div>
+      <a href={backHref}>{backLabel}</a>
+      <span data-testid="tracked-status">{tracking.status ?? ""}</span>
+      <span data-testid="steps-done">{tracking.steps.filter((step) => step.isCompleted).length}</span>
+    </div>
   ),
 }));
 
@@ -192,5 +211,85 @@ describe("OrderTrackingScreen — a pushed update refreshes the order on screen"
     unmount();
 
     expect(bus.listeners.size).toBe(0);
+  });
+});
+
+describe("OrderTrackingScreen — the push that raises the notification moves the bar", () => {
+  it("refetches for an event that names only the order, with no status of its own", async () => {
+    render(<OrderTrackingScreen orderId="order-1" />);
+    await screen.findByRole("link", { name: "العودة لطلباتي" });
+    const before = trackingCalls();
+
+    // What the notifications provider emits for an order notification
+    push({ orderId: "order-1", status: null });
+
+    await waitFor(() => expect(trackingCalls()).toBe(before + 1));
+  });
+
+  it("advances the stepper from the event before the refetch answers", async () => {
+    let release: (response: Response) => void = () => {};
+    let reads = 0;
+    ctx.authFetch = vi.fn(async (path: string) => {
+      if (String(path).includes("/tracking")) {
+        reads += 1;
+        if (reads === 1) return jsonResponse(trackingPayload());
+        return new Promise<Response>((resolve) => {
+          release = resolve;
+        });
+      }
+      return jsonResponse({ items: [] });
+    });
+
+    render(<OrderTrackingScreen orderId="order-1" />);
+    await waitFor(() => expect(screen.getByTestId("steps-done")).toHaveTextContent("2"));
+    expect(screen.getByTestId("tracked-status")).toHaveTextContent("Preparing");
+
+    push({ orderId: "order-1", status: "OutForDelivery" });
+
+    // The bar has moved while the round trip is still open
+    await waitFor(() => expect(screen.getByTestId("steps-done")).toHaveTextContent("3"));
+    expect(screen.getByTestId("tracked-status")).toHaveTextContent("OutForDelivery");
+    await waitFor(() => expect(reads).toBe(2));
+
+    // And the server's own payload then has the last word
+    await act(async () => {
+      release(
+        jsonResponse(
+          trackingPayload({
+            status: "OutForDelivery",
+            steps: steps.map((step, index) => ({ ...step, isCompleted: index <= 3, isCurrent: false })),
+          }),
+        ),
+      );
+    });
+    await waitFor(() => expect(screen.getByTestId("steps-done")).toHaveTextContent("4"));
+  });
+
+  it("keeps listening when an optimistic status is terminal, until the server confirms it", async () => {
+    let release: (response: Response) => void = () => {};
+    let reads = 0;
+    ctx.authFetch = vi.fn(async (path: string) => {
+      if (String(path).includes("/tracking")) {
+        reads += 1;
+        if (reads === 1) return jsonResponse(trackingPayload());
+        return new Promise<Response>((resolve) => {
+          release = resolve;
+        });
+      }
+      return jsonResponse({ items: [] });
+    });
+
+    render(<OrderTrackingScreen orderId="order-1" />);
+    await waitFor(() => expect(screen.getByTestId("steps-done")).toHaveTextContent("2"));
+
+    push({ orderId: "order-1", status: "Closed" });
+
+    // The refetch still happens, so the watch is reconciled and only then ends
+    await waitFor(() => expect(reads).toBe(2));
+    expect(screen.getByTestId("steps-done")).toHaveTextContent("4");
+    await act(async () => {
+      release(jsonResponse(trackingPayload({ status: "Closed", isTerminal: true })));
+    });
+    await waitFor(() => expect(bus.listeners.size).toBe(0));
   });
 });
