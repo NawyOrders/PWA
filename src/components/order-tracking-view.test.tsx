@@ -22,8 +22,10 @@ vi.mock("next/image", () => ({
   default: ({ alt }: { alt: string }) => <img alt={alt} />,
 }));
 vi.mock("@/components/leaflet-map", () => ({
-  LeafletMap: ({ markers }: { markers: Array<{ id: string }> }) => (
-    <div data-testid="map">{markers.map((marker) => marker.id).join(",")}</div>
+  LeafletMap: ({ markers, interactive }: { markers: Array<{ id: string }>; interactive?: boolean }) => (
+    <div data-testid="map" data-interactive={String(interactive)}>
+      {markers.map((marker) => marker.id).join(",")}
+    </div>
   ),
 }));
 
@@ -201,5 +203,14 @@ describe("OrderTrackingView — everything on the page comes from the tracking p
       />,
     );
     expect(screen.getByText("كومبو برجر لحم")).toBeInTheDocument();
+  });
+});
+
+describe("the tracking map is a display map", () => {
+  it("hands Leaflet a map the customer cannot drag, zoom or move", async () => {
+    render(<OrderTrackingView order={order} tracking={tracking()} />);
+    // The marker and the route still draw; the gestures are what is switched off
+    expect(await screen.findByTestId("map")).toHaveAttribute("data-interactive", "false");
+    expect(screen.getByTestId("map")).toHaveTextContent("kitchen");
   });
 });

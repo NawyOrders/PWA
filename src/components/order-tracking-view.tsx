@@ -180,6 +180,7 @@ export function OrderTrackingView({
                   markers={markers}
                   routes={routeLine}
                   fitToContent
+                  interactive={false}
                   className="absolute inset-0"
                 />
               </div>
