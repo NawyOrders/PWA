@@ -277,3 +277,27 @@ describe("ChatbotWidget conversation", () => {
     await waitFor(() => expect(screen.getAllByText("hello")).toHaveLength(1));
   });
 });
+
+describe("ChatbotWidget phone placement", () => {
+  it("floats over every screen when the viewport has room", () => {
+    render(<ChatbotWidget />);
+
+    const launcher = screen.getByRole("button", { name: "افتح المساعد سيرفو" });
+    expect(launcher.className).not.toContain("hidden");
+    expect(launcher.className).toContain("grid");
+  });
+
+  it("keeps the launcher off phones outside the home screen, and keeps it for wide screens", async () => {
+    render(<ChatbotWidget mobileHomeOnly />);
+
+    const launcher = screen.getByRole("button", { name: "افتح المساعد سيرفو" });
+    expect(launcher.className).toContain("hidden");
+    expect(launcher.className).toContain("lg:grid");
+
+    const user = await openWidget();
+    expect(user).toBeTruthy();
+    const panel = await screen.findByRole("dialog", { name: "المساعد الذكي" });
+    expect(panel.className).toContain("hidden");
+    expect(panel.className).toContain("lg:flex");
+  });
+});

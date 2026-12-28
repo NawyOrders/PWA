@@ -85,7 +85,16 @@ function readSafeAreaInsets(): { top: number; bottom: number } {
 
 // Arabic-first floating assistant. The conversation lives in React state only,
 // never in storage or the service worker.
-export function ChatbotWidget() {
+export function ChatbotWidget({
+  /**
+   * A phone has no room to spare: away from the home screen the launcher would
+   * sit on top of the page's own controls, so it is hidden there and only there.
+   * A wide screen keeps it everywhere, beside the content rather than over it.
+   */
+  mobileHomeOnly = false,
+}: {
+  mobileHomeOnly?: boolean;
+} = {}) {
   const { loggedIn, ready, sessionStatus, openLoginPrompt, getAccessToken, t, branding, dir } =
     useApp();
   // Only a live grant can actually carry a bearer token to the API
@@ -487,7 +496,7 @@ export function ChatbotWidget() {
         onPointerCancel={(event) => endPointer(event, true)}
         aria-label={t("افتح المساعد سيرفو")}
         aria-expanded={open}
-        className={`fixed z-50 grid size-14 place-items-center rounded-full bg-brand text-brand-contrast shadow-pop ${
+        className={`fixed z-50 ${mobileHomeOnly ? "hidden lg:grid" : "grid"} size-14 place-items-center rounded-full bg-brand text-brand-contrast shadow-pop ${
           pointerActive
             ? "cursor-grabbing"
             : "cursor-grab transition-[left,top] duration-200 ease-out motion-reduce:transition-none"
@@ -507,7 +516,7 @@ export function ChatbotWidget() {
         <section
           role="dialog"
           aria-label={t("المساعد الذكي")}
-          className="fixed z-[60] flex flex-col overflow-hidden rounded-[24px] border border-line bg-cream-50 shadow-pop"
+          className={`fixed z-[60] ${mobileHomeOnly ? "hidden lg:flex" : "flex"} flex-col overflow-hidden rounded-[24px] border border-line bg-cream-50 shadow-pop`}
           style={panelStyle}
         >
           <header className="flex items-center gap-3 border-b border-line bg-white px-4 py-3">
