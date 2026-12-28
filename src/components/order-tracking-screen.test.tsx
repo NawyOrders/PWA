@@ -1,5 +1,5 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OrderTrackingScreen } from "@/components/order-tracking-screen";
 import type { OrderUpdateEvent } from "@/lib/order-events";
 
@@ -147,65 +147,102 @@ describe("OrderTrackingScreen — tracking has its own route and remembers the o
 });
 
 describe("OrderTrackingScreen — a pushed update refreshes the order on screen", () => {
-  it("refetches tracking once for an event that names this order", async () => {
+  // The coalescing window is a timer, so these tests own the clock: nothing in
+  // them waits on wall time, and a slow runner cannot change the outcome
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // Under a fake clock the promises still settle on their own; only timers are
+  // frozen, so the load is flushed rather than awaited through a polling helper
+  async function flush(times = 16) {
+    for (let i = 0; i < times; i += 1) {
+      await act(async () => {
+        await Promise.resolve();
+      });
+    }
+  }
+
+  async function ready() {
     render(<OrderTrackingScreen orderId="order-1" />);
-    await screen.findByRole("link", { name: "العودة لطلباتي" });
+    await flush();
+    expect(screen.getByRole("link", { name: "العودة لطلباتي" })).toBeInTheDocument();
+    expect(bus.listeners.size).toBe(1);
+  }
+
+  async function advance(ms = 1000) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+    await flush(4);
+  }
+
+  it("refetches tracking once for an event that names this order", async () => {
+    await ready();
     const before = trackingCalls();
 
     push({ orderId: "order-1", status: "OutForDelivery" });
+    await advance();
 
-    await waitFor(() => expect(trackingCalls()).toBe(before + 1));
+    expect(trackingCalls()).toBe(before + 1);
   });
 
   it("coalesces a burst of events for the same order into one refetch", async () => {
-    render(<OrderTrackingScreen orderId="order-1" />);
-    await screen.findByRole("link", { name: "العودة لطلباتي" });
+    await ready();
     const before = trackingCalls();
 
     push({ orderId: "order-1", status: "Preparing" });
     push({ orderId: "order-1", status: "OutForDelivery", paymentStatus: "Paid" });
     push({ orderId: "order-1", status: "Closed" });
+    await advance();
 
-    await waitFor(() => expect(trackingCalls()).toBe(before + 1));
+    expect(trackingCalls()).toBe(before + 1);
     // And nothing else follows on its own: no polling behind the screen
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await advance(5000);
     expect(trackingCalls()).toBe(before + 1);
   });
 
   it("ignores an event for a different order", async () => {
-    render(<OrderTrackingScreen orderId="order-1" />);
-    await screen.findByRole("link", { name: "العودة لطلباتي" });
+    await ready();
     const before = trackingCalls();
 
     push({ orderId: "order-9", status: "Closed" });
     push({ orderId: "another", orderNumber: "#ORD-20261204-9999" });
-
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await advance(5000);
     expect(trackingCalls()).toBe(before);
+
+    // The harness itself works: a matching event on the same screen does refetch
+    push({ orderId: "order-1", status: "OutForDelivery" });
+    await advance();
+    expect(trackingCalls()).toBe(before + 1);
   });
 
   it("matches the order by the number the event carries", async () => {
-    render(<OrderTrackingScreen orderId="order-1" />);
-    await screen.findByRole("link", { name: "العودة لطلباتي" });
+    await ready();
     const before = trackingCalls();
 
     push({ orderId: "something-else", orderNumber: "#ORD-20261204-0005", status: "Closed" });
+    await advance();
 
-    await waitFor(() => expect(trackingCalls()).toBe(before + 1));
+    expect(trackingCalls()).toBe(before + 1);
   });
 
   it("stops listening when the order is finished", async () => {
     ctx.authFetch = vi.fn(async () => jsonResponse(trackingPayload({ status: "Closed", isTerminal: true })));
 
     render(<OrderTrackingScreen orderId="order-1" />);
-    await screen.findByRole("link", { name: "العودة لطلباتي" });
+    await flush();
+    expect(screen.getByRole("link", { name: "العودة لطلباتي" })).toBeInTheDocument();
     // The screen subscribes while it loads, then drops it once tracking says it is over
-    await waitFor(() => expect(bus.listeners.size).toBe(0));
+    expect(bus.listeners.size).toBe(0);
   });
 
   it("drops the subscription when the screen goes away", async () => {
     const { unmount } = render(<OrderTrackingScreen orderId="order-1" />);
-    await screen.findByRole("link", { name: "العودة لطلباتي" });
+    await flush();
     expect(bus.listeners.size).toBe(1);
 
     unmount();
@@ -215,15 +252,46 @@ describe("OrderTrackingScreen — a pushed update refreshes the order on screen"
 });
 
 describe("OrderTrackingScreen — the push that raises the notification moves the bar", () => {
-  it("refetches for an event that names only the order, with no status of its own", async () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // Under a fake clock the promises still settle on their own; only timers are
+  // frozen, so the load is flushed rather than awaited through a polling helper
+  async function flush(times = 16) {
+    for (let i = 0; i < times; i += 1) {
+      await act(async () => {
+        await Promise.resolve();
+      });
+    }
+  }
+
+  async function ready() {
     render(<OrderTrackingScreen orderId="order-1" />);
-    await screen.findByRole("link", { name: "العودة لطلباتي" });
+    await flush();
+    expect(screen.getByRole("link", { name: "العودة لطلباتي" })).toBeInTheDocument();
+    expect(bus.listeners.size).toBe(1);
+  }
+
+  async function advance(ms = 1000) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+    await flush(4);
+  }
+
+  it("refetches for an event that names only the order, with no status of its own", async () => {
+    await ready();
     const before = trackingCalls();
 
     // What the notifications provider emits for an order notification
     push({ orderId: "order-1", status: null });
+    await advance();
 
-    await waitFor(() => expect(trackingCalls()).toBe(before + 1));
+    expect(trackingCalls()).toBe(before + 1);
   });
 
   it("advances the stepper from the event before the refetch answers", async () => {
@@ -240,16 +308,18 @@ describe("OrderTrackingScreen — the push that raises the notification moves th
       return jsonResponse({ items: [] });
     });
 
-    render(<OrderTrackingScreen orderId="order-1" />);
-    await waitFor(() => expect(screen.getByTestId("steps-done")).toHaveTextContent("2"));
+    await ready();
+    expect(screen.getByTestId("steps-done")).toHaveTextContent("2");
     expect(screen.getByTestId("tracked-status")).toHaveTextContent("Preparing");
 
     push({ orderId: "order-1", status: "OutForDelivery" });
 
-    // The bar has moved while the round trip is still open
-    await waitFor(() => expect(screen.getByTestId("steps-done")).toHaveTextContent("3"));
+    // The bar has moved before the round trip even starts
+    expect(screen.getByTestId("steps-done")).toHaveTextContent("3");
     expect(screen.getByTestId("tracked-status")).toHaveTextContent("OutForDelivery");
-    await waitFor(() => expect(reads).toBe(2));
+
+    await advance();
+    expect(reads).toBe(2);
 
     // And the server's own payload then has the last word
     await act(async () => {
@@ -262,10 +332,10 @@ describe("OrderTrackingScreen — the push that raises the notification moves th
         ),
       );
     });
-    await waitFor(() => expect(screen.getByTestId("steps-done")).toHaveTextContent("4"));
+    expect(screen.getByTestId("steps-done")).toHaveTextContent("4");
   });
 
-  it("keeps listening when an optimistic status is terminal, until the server confirms it", async () => {
+  it("keeps reconciling an optimistic terminal status, then stops", async () => {
     let release: (response: Response) => void = () => {};
     let reads = 0;
     ctx.authFetch = vi.fn(async (path: string) => {
@@ -279,17 +349,19 @@ describe("OrderTrackingScreen — the push that raises the notification moves th
       return jsonResponse({ items: [] });
     });
 
-    render(<OrderTrackingScreen orderId="order-1" />);
-    await waitFor(() => expect(screen.getByTestId("steps-done")).toHaveTextContent("2"));
+    await ready();
 
     push({ orderId: "order-1", status: "Closed" });
+    expect(screen.getByTestId("steps-done")).toHaveTextContent("4");
 
     // The refetch still happens, so the watch is reconciled and only then ends
-    await waitFor(() => expect(reads).toBe(2));
-    expect(screen.getByTestId("steps-done")).toHaveTextContent("4");
+    await advance();
+    expect(reads).toBe(2);
+
     await act(async () => {
       release(jsonResponse(trackingPayload({ status: "Closed", isTerminal: true })));
     });
-    await waitFor(() => expect(bus.listeners.size).toBe(0));
+    await flush();
+    expect(bus.listeners.size).toBe(0);
   });
 });

@@ -153,19 +153,34 @@ export function OrderTrackingScreen({ orderId }: { orderId: string }) {
     [refs],
   );
 
+  // The pending refetch belongs to the screen, not to one subscription: a
+  // re-subscribe (a new reference for the order, a new matcher) must not throw
+  // away an update that already arrived
+  const pendingRefresh = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const serverTerminalRef = useRef(false);
+  serverTerminalRef.current = serverTerminal;
+
+  useEffect(() => {
+    return () => {
+      if (pendingRefresh.current) clearTimeout(pendingRefresh.current);
+      pendingRefresh.current = null;
+    };
+  }, []);
+
   // A pushed update for the order on screen re-reads it. Nothing polls: when the
   // hub is quiet or down the page simply keeps what it has.
   useEffect(() => {
     if (!ready || serverTerminal) return;
-    let pending: ReturnType<typeof setTimeout> | null = null;
-    const unsubscribe = subscribeOrderUpdates((event) => {
+    return subscribeOrderUpdates((event) => {
       if (!belongsToThisOrder(event)) return;
       // The stepper moves now; the payload that follows corrects it
       applyStatus(event.status);
       // A burst for the same order lands as one refetch
-      if (pending) return;
-      pending = setTimeout(() => {
-        pending = null;
+      if (pendingRefresh.current) return;
+      pendingRefresh.current = setTimeout(() => {
+        pendingRefresh.current = null;
+        // The server has already ended this order: nothing left to reconcile
+        if (serverTerminalRef.current) return;
         if (running.current) {
           again.current = true;
           return;
@@ -173,10 +188,6 @@ export function OrderTrackingScreen({ orderId }: { orderId: string }) {
         void load(false);
       }, COALESCE_MS);
     });
-    return () => {
-      unsubscribe();
-      if (pending) clearTimeout(pending);
-    };
   }, [ready, serverTerminal, belongsToThisOrder, applyStatus, load]);
 
   const backHref = orderBackHref(from, orderId);
