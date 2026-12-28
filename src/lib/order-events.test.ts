@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   emitOrderUpdate,
+  orderReferenceOf,
   parseOrderUpdate,
   resetOrderUpdates,
   subscribeOrderUpdates,
@@ -57,5 +58,22 @@ describe("order updates from the hub", () => {
     off();
     emitOrderUpdate(parseOrderUpdate({ eventId: "evt-10", orderId: "ord-10" })!);
     expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+describe("the order a notification is about", () => {
+  it("takes the reference id when the reference names an order", () => {
+    expect(orderReferenceOf({ referenceType: "Order", referenceId: "ord-1" })).toBe("ord-1");
+    expect(orderReferenceOf({ referenceType: "order", referenceId: "#ORD-2" })).toBe("#ORD-2");
+  });
+
+  it("reads the deep link when the reference is about something else", () => {
+    expect(orderReferenceOf({ referenceType: "Payment", referenceId: "pay-1", actionUrl: "/orders/ord-3/upload-proof" })).toBe("ord-3");
+    expect(orderReferenceOf({ actionUrl: "/orders/%23ORD-4/tracking?from=details" })).toBe("#ORD-4");
+  });
+
+  it("returns nothing for a notification that does not point at an order", () => {
+    expect(orderReferenceOf({ referenceType: "Promo", referenceId: "promo-1", actionUrl: "/offers" })).toBeNull();
+    expect(orderReferenceOf({})).toBeNull();
   });
 });
