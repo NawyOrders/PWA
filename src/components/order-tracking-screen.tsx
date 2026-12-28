@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { PackageSearch } from "lucide-react";
 import { useApp } from "@/components/providers";
@@ -10,8 +10,14 @@ import { LoadingIndicator } from "@/components/loading-indicator";
 import { MobilePageHeader } from "@/components/ui";
 import { orderApi } from "@/lib/tenant-orders";
 import { orderBackHref, orderBackLabelKey } from "@/lib/order-links";
+import { canonicalOrderRef } from "@/lib/order-ref";
+import { subscribeOrderUpdates, type OrderUpdateEvent } from "@/lib/order-events";
 import type { Order } from "@/lib/data";
 import type { CustomerOrderDetails, CustomerOrderTracking } from "@/lib/orders-types";
+
+// The hub can send a status change and a payment change for the same order in
+// the same breath: one refetch answers both
+const COALESCE_MS = 250;
 
 // Tracking has its own route, and it remembers where the user came from:
 // ?from=loyalty goes back to the hub, ?from=details back to that order, and
@@ -26,27 +32,87 @@ export function OrderTrackingScreen({ orderId }: { orderId: string }) {
 
   const local = orders.find((order) => order.orderId === orderId || order.id === orderId) ?? null;
 
-  useEffect(() => {
-    if (!ready || tracking) return;
-    let cancelled = false;
-    orderApi
-      .tracking(orderId, authFetch)
-      .then(async (payload) => {
-        if (cancelled) return;
+  // One read of the tracking payload, and the line items only when tracking has none
+  const running = useRef(false);
+  const again = useRef(false);
+  const load = useCallback(
+    async (initial: boolean) => {
+      running.current = true;
+      try {
+        const payload = await orderApi.tracking(orderId, authFetch);
         setTracking(payload);
-        // The line items live on the details endpoint when tracking carries none
         if (!payload.items || payload.items.length === 0) {
           const full = await orderApi.details(orderId, authFetch).catch(() => null);
-          if (!cancelled) setDetail(full);
+          setDetail(full);
         }
-      })
-      .catch(() => {
-        if (!cancelled) setFailed(true);
-      });
-    return () => {
-      cancelled = true;
+        setFailed(false);
+      } catch {
+        // A refresh that fails leaves what the screen already shows in place
+        if (initial) setFailed(true);
+      } finally {
+        running.current = false;
+        if (again.current) {
+          again.current = false;
+          void load(false);
+        }
+      }
+    },
+    [authFetch, orderId],
+  );
+
+  useEffect(() => {
+    if (!ready || tracking) return;
+    void load(true);
+  }, [ready, tracking, load]);
+
+  // Every reference this screen knows the order by: the route id, what the list
+  // holds, and what tracking itself reported. The event may name any of them.
+  const refs = useMemo(() => {
+    const set = new Set<string>();
+    const add = (value: string | null | undefined) => {
+      const ref = canonicalOrderRef(value);
+      if (ref) set.add(ref);
     };
-  }, [ready, tracking, orderId, authFetch]);
+    add(orderId);
+    add(local?.id);
+    add(local?.orderId);
+    add(tracking?.orderId);
+    add(tracking?.orderNumber);
+    add(tracking?.displayOrderNumber);
+    return set;
+  }, [orderId, local?.id, local?.orderId, tracking?.orderId, tracking?.orderNumber, tracking?.displayOrderNumber]);
+
+  const belongsToThisOrder = useCallback(
+    (event: OrderUpdateEvent) =>
+      refs.has(canonicalOrderRef(event.orderId)) ||
+      (event.orderNumber ? refs.has(canonicalOrderRef(event.orderNumber)) : false),
+    [refs],
+  );
+
+  // A pushed update for the order on screen re-reads it. Nothing polls: when the
+  // hub is quiet or down the page simply keeps what it has.
+  const finished = tracking?.isTerminal === true;
+  useEffect(() => {
+    if (!ready || finished) return;
+    let pending: ReturnType<typeof setTimeout> | null = null;
+    const unsubscribe = subscribeOrderUpdates((event) => {
+      if (!belongsToThisOrder(event)) return;
+      // A burst for the same order lands as one refetch
+      if (pending) return;
+      pending = setTimeout(() => {
+        pending = null;
+        if (running.current) {
+          again.current = true;
+          return;
+        }
+        void load(false);
+      }, COALESCE_MS);
+    });
+    return () => {
+      unsubscribe();
+      if (pending) clearTimeout(pending);
+    };
+  }, [ready, finished, belongsToThisOrder, load]);
 
   const backHref = orderBackHref(from, orderId);
   const backLabel = t(orderBackLabelKey(from));

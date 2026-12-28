@@ -1,6 +1,61 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { OrderTrackingScreen } from "@/components/order-tracking-screen";
+import type { OrderUpdateEvent } from "@/lib/order-events";
+
+// The hub's bus, captured so a test can push an event the way the provider does
+const bus = vi.hoisted(() => ({ listeners: new Set<(event: unknown) => void>() }));
+vi.mock("@/lib/order-events", async (original) => {
+  const actual = await original<typeof import("@/lib/order-events")>();
+  return {
+    ...actual,
+    subscribeOrderUpdates: (listener: (event: unknown) => void) => {
+      bus.listeners.add(listener);
+      return () => {
+        bus.listeners.delete(listener);
+      };
+    },
+  };
+});
+
+const jsonResponse = (data: unknown) =>
+  new Response(JSON.stringify({ statusCode: 200, isSuccess: true, data, errors: null }), { status: 200 });
+
+const trackingPayload = (over: Record<string, unknown> = {}) => ({
+  orderId: "order-1",
+  orderNumber: "#ORD-20261204-0005",
+  status: "OutForDelivery",
+  isTerminal: false,
+  items: [],
+  steps: [],
+  subTotal: 70,
+  deliveryFee: 0,
+  discountAmount: 0,
+  vatAmount: null,
+  total: 70,
+  paymentBanner: null,
+  ...over,
+});
+
+function push(event: Partial<OrderUpdateEvent> & { orderId: string }) {
+  const full: OrderUpdateEvent = {
+    eventId: `e-${Math.random()}`,
+    orderNumber: null,
+    status: "OutForDelivery",
+    paymentStatus: null,
+    requiresPaymentProofAction: false,
+    rejectionReason: null,
+    ...event,
+  };
+  act(() => {
+    bus.listeners.forEach((listener) => listener(full));
+  });
+}
+
+function trackingCalls() {
+  const fetch = ctx.authFetch as unknown as { mock: { calls: unknown[][] } };
+  return fetch.mock.calls.filter((call) => String(call[0]).includes("/tracking")).length;
+}
 
 const ctx: Record<string, unknown> = {};
 vi.mock("@/components/providers", async (original) => ({
@@ -30,22 +85,10 @@ vi.mock("@/components/order-tracking-view", () => ({
 }));
 
 beforeEach(() => {
+  bus.listeners.clear();
   nav.search = "";
   Object.assign(ctx, {
-    authFetch: vi.fn(async () => ({
-      orderId: "order-1",
-      orderNumber: "#ORD-20261204-0005",
-      status: "OutForDelivery",
-      isTerminal: false,
-      items: [],
-      steps: [],
-      subTotal: 70,
-      deliveryFee: 0,
-      discountAmount: 0,
-      vatAmount: null,
-      total: 70,
-      paymentBanner: null,
-    })),
+    authFetch: vi.fn(async () => jsonResponse(trackingPayload())),
     lang: "ar",
     ready: true,
     t: (text: string) => text,
@@ -81,5 +124,73 @@ describe("OrderTrackingScreen — tracking has its own route and remembers the o
     nav.search = "?from=details";
     render(<OrderTrackingScreen orderId="order-1" />);
     expect(await screen.findByRole("link", { name: "العودة للتفاصيل" })).toHaveAttribute("href", "/orders/order-1");
+  });
+});
+
+describe("OrderTrackingScreen — a pushed update refreshes the order on screen", () => {
+  it("refetches tracking once for an event that names this order", async () => {
+    render(<OrderTrackingScreen orderId="order-1" />);
+    await screen.findByRole("link", { name: "العودة لطلباتي" });
+    const before = trackingCalls();
+
+    push({ orderId: "order-1", status: "OutForDelivery" });
+
+    await waitFor(() => expect(trackingCalls()).toBe(before + 1));
+  });
+
+  it("coalesces a burst of events for the same order into one refetch", async () => {
+    render(<OrderTrackingScreen orderId="order-1" />);
+    await screen.findByRole("link", { name: "العودة لطلباتي" });
+    const before = trackingCalls();
+
+    push({ orderId: "order-1", status: "Preparing" });
+    push({ orderId: "order-1", status: "OutForDelivery", paymentStatus: "Paid" });
+    push({ orderId: "order-1", status: "Closed" });
+
+    await waitFor(() => expect(trackingCalls()).toBe(before + 1));
+    // And nothing else follows on its own: no polling behind the screen
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(trackingCalls()).toBe(before + 1);
+  });
+
+  it("ignores an event for a different order", async () => {
+    render(<OrderTrackingScreen orderId="order-1" />);
+    await screen.findByRole("link", { name: "العودة لطلباتي" });
+    const before = trackingCalls();
+
+    push({ orderId: "order-9", status: "Closed" });
+    push({ orderId: "another", orderNumber: "#ORD-20261204-9999" });
+
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(trackingCalls()).toBe(before);
+  });
+
+  it("matches the order by the number the event carries", async () => {
+    render(<OrderTrackingScreen orderId="order-1" />);
+    await screen.findByRole("link", { name: "العودة لطلباتي" });
+    const before = trackingCalls();
+
+    push({ orderId: "something-else", orderNumber: "#ORD-20261204-0005", status: "Closed" });
+
+    await waitFor(() => expect(trackingCalls()).toBe(before + 1));
+  });
+
+  it("stops listening when the order is finished", async () => {
+    ctx.authFetch = vi.fn(async () => jsonResponse(trackingPayload({ status: "Closed", isTerminal: true })));
+
+    render(<OrderTrackingScreen orderId="order-1" />);
+    await screen.findByRole("link", { name: "العودة لطلباتي" });
+    // The screen subscribes while it loads, then drops it once tracking says it is over
+    await waitFor(() => expect(bus.listeners.size).toBe(0));
+  });
+
+  it("drops the subscription when the screen goes away", async () => {
+    const { unmount } = render(<OrderTrackingScreen orderId="order-1" />);
+    await screen.findByRole("link", { name: "العودة لطلباتي" });
+    expect(bus.listeners.size).toBe(1);
+
+    unmount();
+
+    expect(bus.listeners.size).toBe(0);
   });
 });
