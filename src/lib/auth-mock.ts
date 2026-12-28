@@ -26,17 +26,19 @@ const GLOBAL_REQUEST_LIMIT = 100;
 const GLOBAL_WINDOW_MS = 60_000;
 
 // Phones that make the mock answer with a documented failure instead of a normal login
+// Real-shaped Egyptian mobiles: the login field only accepts the number a
+// customer can actually type, so a fixture has to look like one too
 export const MOCK_TEST_PHONES = {
   // No account: 404 Customer.NotFoundByPhone when purpose is Login
-  unknown: "+209999999911",
+  unknown: "+201099999911",
   // 409 Customer.Blocked
-  blocked: "+209999999912",
+  blocked: "+201099999912",
   // 409 Customer.Inactive
-  inactive: "+209999999913",
+  inactive: "+201099999913",
   /** A fresh number that registers on the first verify. */
-  newCustomer: "+209999999914",
+  newCustomer: "+201099999914",
   /** An account that already exists, so sign-in alone is enough. */
-  returning: "+209999999915",
+  returning: "+201099999915",
 } as const;
 
 type MockCustomer = {

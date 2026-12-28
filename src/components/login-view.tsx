@@ -48,6 +48,7 @@ import {
 import { clearPendingReferral, pendingReferralCode } from "@/lib/referral";
 import { DEMO_MAX_ATTEMPTS, OTP_LENGTH, generateOtpCode } from "@/lib/otp";
 import { localCustomer, rememberLocalCustomer } from "@/lib/local-customers";
+import { clampPhoneInput, isCompletePhone, phoneDigitLimit } from "@/lib/phone-input";
 
 // The contract's own code lifetime
 const DEFAULT_CHALLENGE_SECONDS = 300;
@@ -503,8 +504,10 @@ export function LoginView({ next = "/profile" }: { next?: string }) {
               autoComplete="tel"
               dir="ltr"
               value={phone}
+              maxLength={phoneDigitLimit(phone)}
               onChange={(event) => {
-                setPhone(event.target.value);
+                // The number can only ever hold what its first digit promises
+                setPhone(clampPhoneInput(event.target.value));
                 setFieldErrors((current) => ({ ...current, phone: undefined }));
                 // A different number is a different account
                 setAccountRefused(false);
@@ -522,7 +525,7 @@ export function LoginView({ next = "/profile" }: { next?: string }) {
             <button
               type="button"
               onClick={sendCode}
-              disabled={requesting || backoffSeconds > 0 || accountRefused}
+              disabled={requesting || backoffSeconds > 0 || accountRefused || !isCompletePhone(phone)}
               aria-busy={requesting}
               className={buttonStyles({ variant: "brand", size: "xs", className: "ms-1.5" })}
             >

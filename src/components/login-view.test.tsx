@@ -320,16 +320,52 @@ describe("LoginView", () => {
     expect(within(codeGroup).getAllByRole("textbox")).toHaveLength(6);
   });
 
-  it("refuses to ask for a code before there is a usable phone number", async () => {
+  it("keeps the send button locked until the number is complete, and still refuses a short one on submit", async () => {
     const user = userEvent.setup();
     renderApp(<LoginView />);
 
     await user.type(screen.getByLabelText("رقم الموبايل"), "123");
+    expect(sendButton()).toBeDisabled();
     await user.click(sendButton());
 
-    await expectAlert("اكتب رقم موبايل صحيح الأول");
-    for (const input of otpInputs()) expect(input).toBeDisabled();
+    // Nothing is asked for, and the code step stays shut
     expect(api.requestOtp).not.toHaveBeenCalled();
+    for (const input of otpInputs()) expect(input).toBeDisabled();
+  });
+
+  it("stops a leading-zero number at eleven digits and opens the send button there", async () => {
+    const user = userEvent.setup();
+    renderApp(<LoginView />);
+    const field = screen.getByLabelText("رقم الموبايل") as HTMLInputElement;
+
+    await user.type(field, "0101234567");
+    expect(field).toHaveValue("0101234567");
+    expect(sendButton()).toBeDisabled();
+
+    await user.type(field, "8");
+    expect(field).toHaveValue("01012345678");
+    expect(sendButton()).toBeEnabled();
+
+    // A twelfth digit is not taken
+    await user.type(field, "9");
+    expect(field).toHaveValue("01012345678");
+  });
+
+  it("stops a leading-one number at ten digits and opens the send button there", async () => {
+    const user = userEvent.setup();
+    renderApp(<LoginView />);
+    const field = screen.getByLabelText("رقم الموبايل") as HTMLInputElement;
+
+    await user.type(field, "101234567");
+    expect(sendButton()).toBeDisabled();
+
+    await user.type(field, "8");
+    expect(field).toHaveValue("1012345678");
+    expect(sendButton()).toBeEnabled();
+
+    // An eleventh digit is not taken
+    await user.type(field, "9");
+    expect(field).toHaveValue("1012345678");
   });
 
   it("says the code step needs a code before it needs a submit", async () => {
