@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DeleteAccountView } from "@/components/delete-account-view";
@@ -99,6 +99,29 @@ describe("DeleteAccountView", () => {
     await user.type(screen.getByLabelText("اكتب كلمة DELETE للتأكيد"), "DELET");
     expect(submit).toBeDisabled();
     expect(calls).toHaveLength(1);
+  });
+
+  it("never moves the cursor away once the customer is in another field", async () => {
+    deletionAnswers = [challenge()];
+    const user = userEvent.setup();
+    renderApp(<DeleteAccountView />);
+    await askForCode(user);
+
+    const word = await screen.findByLabelText("اكتب كلمة DELETE للتأكيد");
+    act(() => word.focus());
+    // Long enough for any delayed focus to arrive
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+
+    expect(word).toHaveFocus();
+  });
+
+  it("puts the cursor in the code field when the code is on its way", async () => {
+    deletionAnswers = [challenge()];
+    const user = userEvent.setup();
+    renderApp(<DeleteAccountView />);
+    await askForCode(user);
+
+    await waitFor(() => expect(screen.getByLabelText("كود التأكيد")).toHaveFocus());
   });
 
   it("clears a refused code and lets the customer try again", async () => {

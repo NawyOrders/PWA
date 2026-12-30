@@ -72,6 +72,13 @@ export function DeleteAccountView() {
     return () => clearTimeout(timer);
   }, [codeSeconds, cooldown]);
 
+  // Focus moves as soon as the field appears. Later, it could interrupt somebody who is typing
+  const challengeId = challenge?.id;
+  const codeIsShown = shownCode !== null;
+  useEffect(() => {
+    if (challengeId && !codeIsShown) codeInput.current?.focus();
+  }, [challengeId, codeIsShown]);
+
   const run = async (action: () => Promise<void>) => {
     if (busyRef.current) return;
     busyRef.current = true;
@@ -100,7 +107,6 @@ export function DeleteAccountView() {
       setCooldown(RESEND_COOLDOWN_SECONDS);
       setCode("");
       setShownCode(result.devOtpCode);
-      if (!result.devOtpCode) setTimeout(() => codeInput.current?.focus(), 120);
     });
 
   const onRequest = (event: FormEvent) => {
