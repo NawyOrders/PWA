@@ -905,6 +905,67 @@ function customerName(data: Partial<CustomerLoginData> & DeployedCustomerName): 
     .slice(0, 200);
 }
 
+// Public account deletion. Called from the browser and never through a local route: the API
+// limits requests per visitor IP, and through this server every visitor would share one.
+export type AccountDeletionChallenge = {
+  challengeId: string;
+  expiresInSeconds: number;
+  devOtpCode: string | null;
+};
+
+const ACCOUNT_DELETION_PATH = "/api/v1/account/deletion-requests";
+
+const ACCOUNT_DELETION_ERRORS: Record<string, string> = {
+  "AccountDeletion.InvalidCode": "الكود غير صحيح أو انتهت صلاحيته، اطلب كود جديد",
+  "Customer.HasActiveOrders": "عندك طلب لسه شغال، جرب تحذف الحساب بعد ما يخلص",
+};
+
+export function accountDeletionErrorKey(error: unknown): string {
+  const code = error instanceof AppError ? (error.code as string | null) : null;
+  return (code && ACCOUNT_DELETION_ERRORS[code]) || apiErrorMessageKey(error);
+}
+
+export async function requestAccountDeletion(phoneNumber: string): Promise<AccountDeletionChallenge> {
+  const response = await rawRequest(ACCOUNT_DELETION_PATH, {
+    method: "POST",
+    body: { phoneNumber },
+    retry: false,
+  });
+  const data = unwrap<Partial<AccountDeletionChallenge>>(response.body, response.status, response.retryAfterSeconds);
+  if (typeof data.challengeId !== "string" || !data.challengeId) {
+    throw new AppError({ kind: "envelope", status: response.status });
+  }
+  return {
+    challengeId: data.challengeId,
+    expiresInSeconds: Number.isFinite(data.expiresInSeconds)
+      ? Math.max(0, Math.floor(Number(data.expiresInSeconds)))
+      : 0,
+    devOtpCode: typeof data.devOtpCode === "string" && /^\d{6}$/.test(data.devOtpCode) ? data.devOtpCode : null,
+  };
+}
+
+export async function confirmAccountDeletion(options: {
+  challengeId: string;
+  code: string;
+  confirmation: string;
+  /** Not stored by the API yet, which ignores fields it does not know. */
+  reason?: string;
+  reasonDetails?: string;
+}): Promise<void> {
+  const response = await rawRequest(`${ACCOUNT_DELETION_PATH}/confirm`, {
+    method: "POST",
+    body: {
+      challengeId: options.challengeId,
+      code: options.code,
+      confirmation: options.confirmation,
+      reason: options.reason || undefined,
+      reasonDetails: options.reasonDetails?.trim() || undefined,
+    },
+    retry: false,
+  });
+  unwrapVoid(response.body, response.status, response.retryAfterSeconds);
+}
+
 // Step 2
 export async function verifyOtp(options: {
   challengeId: string;

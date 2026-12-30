@@ -111,6 +111,6 @@ describe("PoliciesView", () => {
     expect(screen.getAllByText("Nawy Orders").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Space Tech").length).toBeGreaterThan(0);
     expect(screen.getAllByText(/الاصدار رقم 1.0/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/آخر تحديث: 13 أكتوبر 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/آخر تحديث: 30 ديسمبر 2026/)).toBeInTheDocument();
   });
 });

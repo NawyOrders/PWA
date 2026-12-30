@@ -30,10 +30,12 @@ const noBottomNav = [
   "/profile/edit",
   "/help",
   "/about",
+  "/privacy-policy",
+  "/delete-account",
 ];
 const noFooter = ["/login", "/checkout", "/addresses", "/offline", "/help"];
 // Screens that already own a cart call-to-action would only double it up
-const noCartBar = ["/cart", "/checkout", "/product", "/login", "/offline"];
+const noCartBar = ["/cart", "/checkout", "/product", "/login", "/offline", "/delete-account"];
 
 // Keeps the pinned cart bar from covering the last row of desktop content
 function cartBarSpacing(options: {
