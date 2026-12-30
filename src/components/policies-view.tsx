@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ComponentType, type KeyboardEvent } from "react";
 import { Layers, Shield, ShieldCheck, Workflow, X, type LucideProps } from "lucide-react";
 import { LogoMark } from "@/components/logo";
-import { PolicySections } from "@/components/policy-sections";
 import { useApp } from "@/components/providers";
 import { MobilePageHeader, chipStyles } from "@/components/ui";
 import { appVersion, platforms, policies, policyTabs, policyUpdated } from "@/lib/account-data";
@@ -112,7 +111,24 @@ export function PoliciesView() {
                 tabIndex={0}
                 className="animate-float-in min-w-0 outline-none"
               >
-                <PolicySections sections={article.sections} />
+                {article.sections.map((section, index) => (
+                  <section
+                    key={section.id}
+                    className={index > 0 ? "mt-6 border-t border-line pt-6 lg:mt-7 lg:pt-7" : ""}
+                  >
+                    <h2 className="text-lg font-extrabold text-gold lg:text-xl">{t(section.title)}</h2>
+                    <p className="mt-2.5 text-sm leading-7 text-muted lg:text-justify lg:leading-8">
+                      {t(section.body)}
+                    </p>
+                    {section.items ? (
+                      <ul className="mt-2 list-disc space-y-1.5 ps-5 text-sm leading-7 text-muted">
+                        {section.items.map((item) => (
+                          <li key={item}>{t(item)}</li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </section>
+                ))}
               </div>
 
               <aside className="mt-8 hidden lg:mt-1 lg:block">

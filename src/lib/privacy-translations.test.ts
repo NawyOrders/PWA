@@ -12,6 +12,9 @@ describe("privacy and deletion texts", () => {
       accountDeletionErrorKey(new AppError({ kind: "validation", status: 422, code: code as AuthErrorCode }));
     const keys = [
       updated ?? "",
+      "بيانات الحساب",
+      "التأكيد",
+      "تم الحذف",
       ...sections.flatMap((section) => [section.title, section.body, ...(section.items ?? [])]),
       ...deletedData,
       ...keptData,

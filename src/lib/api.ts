@@ -916,7 +916,7 @@ export type AccountDeletionChallenge = {
 const ACCOUNT_DELETION_PATH = "/api/v1/account/deletion-requests";
 
 const ACCOUNT_DELETION_ERRORS: Record<string, string> = {
-  "AccountDeletion.InvalidCode": "الكود غير صحيح أو انتهت صلاحيته، اطلب كود جديد",
+  "AccountDeletion.InvalidCode": "الكود غير صحيح أو انتهت صلاحيته، أو مفيش حساب بالرقم ده في المطعم ده",
   "Customer.HasActiveOrders": "عندك طلب لسه شغال، جرب تحذف الحساب بعد ما يخلص",
 };
 

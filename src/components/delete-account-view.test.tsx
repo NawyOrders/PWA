@@ -71,7 +71,7 @@ describe("DeleteAccountView", () => {
     const user = userEvent.setup();
     renderApp(<DeleteAccountView />);
 
-    await user.selectOptions(screen.getByLabelText("سبب الحذف (اختياري)"), "Privacy");
+    await user.click(screen.getByRole("radio", { name: "خصوصية بياناتي" }));
     await askForCode(user);
     // Never says that the number has an account
     expect(await screen.findByText(/لو الرقم ده له حساب/)).toBeInTheDocument();
