@@ -6,7 +6,7 @@ import { LogoMark } from "@/components/logo";
 import { PolicySections } from "@/components/policy-sections";
 import { useApp } from "@/components/providers";
 import { MobilePageHeader, buttonStyles } from "@/components/ui";
-import { policies, policyUpdated } from "@/lib/account-data";
+import { policies, policyUpdated, privacyContactEmail } from "@/lib/account-data";
 import { brandingName } from "@/lib/branding";
 
 // The public privacy page Google Play links to: no sign-in, and it names who it speaks for
@@ -14,7 +14,6 @@ export function PrivacyPolicyView() {
   const { t, lang, branding } = useApp();
   const storeName = brandingName(branding, lang);
   const phone = branding?.contactPhone?.trim();
-  const email = branding?.contactEmail?.trim();
   const whatsApp = branding?.whatsAppUrl?.trim();
   const contactStyle = "flex items-center gap-2 text-sm font-bold text-brand transition hover:text-brand-dark";
 
@@ -46,12 +45,10 @@ export function PrivacyPolicyView() {
                 <span dir="ltr">{phone}</span>
               </a>
             ) : null}
-            {email ? (
-              <a href={`mailto:${email}`} className={contactStyle}>
-                <Mail className="size-4" />
-                <span dir="ltr">{email}</span>
-              </a>
-            ) : null}
+            <a href={`mailto:${privacyContactEmail}`} className={contactStyle}>
+              <Mail className="size-4" />
+              <span dir="ltr">{privacyContactEmail}</span>
+            </a>
             {whatsApp ? (
               <a href={whatsApp} target="_blank" rel="noreferrer" className={contactStyle}>
                 <MessageCircle className="size-4" />

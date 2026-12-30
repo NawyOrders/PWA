@@ -323,6 +323,9 @@ export const platforms = [
 ] as const;
 
 export const appVersion = "1.0";
+/** Who answers privacy questions, for every restaurant on the platform. */
+export const privacyContactEmail = "support@nawyorders.com";
+
 export const policyUpdated = "13 أكتوبر 2026";
 
 export const courier = {

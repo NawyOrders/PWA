@@ -160,6 +160,10 @@ describe("PrivacyPolicyView", () => {
     ]) {
       expect(screen.getByRole("heading", { name })).toBeInTheDocument();
     }
+    expect(screen.getByRole("link", { name: "support@nawyorders.com" })).toHaveAttribute(
+      "href",
+      "mailto:support@nawyorders.com",
+    );
     expect(screen.getByRole("link", { name: "حذف الحساب" })).toHaveAttribute("href", "/delete-account");
   });
 });
