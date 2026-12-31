@@ -20,7 +20,7 @@ const companyLinks = [
   { label: "عن ناوي أوردرز", href: "/about" },
   { label: "سياسة الخصوصية", href: "/privacy-policy" },
   { label: "حذف الحساب", href: "/delete-account" },
-  { label: "الشروط والأحكام", href: "/help/policies?tab=terms" },
+  { label: "الشروط والأحكام", href: "/terms-and-conditions" },
   { label: "المساعدة والدعم", href: "/help" },
   { label: "تواصل معنا", href: "/help/chat" },
 ];

@@ -31,6 +31,7 @@ const noBottomNav = [
   "/help",
   "/about",
   "/privacy-policy",
+  "/terms-and-conditions",
   "/delete-account",
 ];
 const noFooter = ["/login", "/checkout", "/addresses", "/offline", "/help"];
@@ -86,7 +87,10 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      <Navbar />
+      {/* Printed pages carry the content alone, without the chrome around it */}
+      <div className="contents print:hidden">
+        <Navbar />
+      </div>
       <main
         className={cartBarSpacing({
           hasBottomNav: !hideBottomNav,
@@ -103,16 +107,18 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
           {children}
         </div>
       </main>
-      {showCartBar ? <CartBar aboveBottomNav={!hideBottomNav} /> : null}
-      {hideFooter ? null : <Footer />}
-      {/* The bar floats over the page edge on desktop, so give the footer room. */}
-      {showCartBar ? <div aria-hidden className="hidden h-28 lg:block" /> : null}
-      {hideBottomNav ? null : <BottomNav />}
-      {pathname === "/login" || pathname.startsWith("/offline") ? null : (
-        // On a phone the launcher belongs to the home screen alone
-        <ChatbotWidget mobileHomeOnly={pathname !== "/"} />
-      )}
-      {loginPromptOpen ? <LoginRequiredDialog onClose={closeLoginPrompt} /> : null}
+      <div className="contents print:hidden">
+        {showCartBar ? <CartBar aboveBottomNav={!hideBottomNav} /> : null}
+        {hideFooter ? null : <Footer />}
+        {/* The bar floats over the page edge on desktop, so give the footer room. */}
+        {showCartBar ? <div aria-hidden className="hidden h-28 lg:block" /> : null}
+        {hideBottomNav ? null : <BottomNav />}
+        {pathname === "/login" || pathname.startsWith("/offline") ? null : (
+          // On a phone the launcher belongs to the home screen alone
+          <ChatbotWidget mobileHomeOnly={pathname !== "/"} />
+        )}
+        {loginPromptOpen ? <LoginRequiredDialog onClose={closeLoginPrompt} /> : null}
+      </div>
     </>
   );
 }

@@ -129,6 +129,14 @@ export function PoliciesView() {
                     ) : null}
                   </section>
                 ))}
+                {active === "terms" ? (
+                  <Link
+                    href="/terms-and-conditions"
+                    className="mt-4 inline-block text-sm font-bold text-brand hover:underline"
+                  >
+                    {t("اقرأ الشروط والأحكام كاملة")}
+                  </Link>
+                ) : null}
               </div>
 
               <aside className="mt-8 hidden lg:mt-1 lg:block">

@@ -18,6 +18,17 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
+  // The terms left the policies tabs for a page of their own; old links still land on them
+  async redirects() {
+    return [
+      {
+        source: "/help/policies",
+        has: [{ type: "query", key: "tab", value: "terms" }],
+        destination: "/terms-and-conditions",
+        permanent: false,
+      },
+    ];
+  },
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,

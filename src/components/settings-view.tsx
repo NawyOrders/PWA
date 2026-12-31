@@ -35,7 +35,7 @@ const rows: Row[] = [
   { id: "help", label: "المساعدة والدعم", icon: CircleHelp, href: "/help" },
   { id: "addresses", label: "العناوين المحفوظة", icon: MapPin, href: "/addresses" },
   { id: "privacy", label: "سياسة الخصوصية", icon: Shield, href: "/privacy-policy" },
-  { id: "terms", label: "الشروط والاحكام", icon: ShieldCheck, href: "/help/policies?tab=terms" },
+  { id: "terms", label: "الشروط والاحكام", icon: ShieldCheck, href: "/terms-and-conditions" },
   { id: "data", label: "معالجة البيانات", icon: FileText, href: "/help/policies?tab=data" },
   { id: "about", label: "عن التطبيق", icon: Info, href: "/about" },
   { id: "delete-account", label: "حذف الحساب", icon: Trash2, href: "/delete-account" },

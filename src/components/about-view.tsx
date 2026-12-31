@@ -16,6 +16,12 @@ const linkIcons: Record<TabId, ComponentType<LucideProps>> = {
   data: Workflow,
 };
 
+const linkHrefs: Record<TabId, string> = {
+  privacy: "/privacy-policy",
+  terms: "/terms-and-conditions",
+  data: "/help/policies?tab=data",
+};
+
 const links = policyTabs.map((tab) => ({ ...tab, icon: linkIcons[tab.id] }));
 
 export function AboutView() {
@@ -55,7 +61,7 @@ export function AboutView() {
               return (
                 <Link
                   key={link.id}
-                  href={link.id === "privacy" ? "/privacy-policy" : `/help/policies?tab=${link.id}`}
+                  href={linkHrefs[link.id]}
                   className="card flex items-center gap-3 px-4 py-3.5 transition hover:bg-cream-50"
                 >
                   <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-b from-[#f9b234] to-[#f6891f] text-[#3a2408] shadow-[0_12px_22px_-14px_rgba(246,137,31,0.95)]">
