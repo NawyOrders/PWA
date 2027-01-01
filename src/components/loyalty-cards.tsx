@@ -92,10 +92,17 @@ export function StreakCard({ streak }: { streak: NonNullable<LoyaltyDashboard["s
       ) : null}
       {streak.nextMilestone ? (
         <p className="mt-1 text-[11px] text-muted">
+          {streak.nextMilestone.badgeNameAr || streak.nextMilestone.badgeNameEn ? (
+            <span className="font-extrabold text-ink-900">
+              {localized(lang, streak.nextMilestone.badgeNameAr, streak.nextMilestone.badgeNameEn)} ·{" "}
+            </span>
+          ) : null}
           {t("باقي {count} طلب للمحطة الجاية (+{bonus} نقطة)", {
             count: streak.nextMilestone.ordersRemaining,
             bonus: streak.nextMilestone.bonusPoints,
           })}
+          {streak.nextMilestone.pointMultiplier > 1 ? ` · ${t("مضاعف {value}x", { value: streak.nextMilestone.pointMultiplier })}` : null}
+          {streak.nextMilestone.grantFreezeShield ? ` · ${t("+ درع حماية")}` : null}
         </p>
       ) : null}
     </section>

@@ -8,7 +8,7 @@ import { loyaltyApi, type CartPointsPreview } from "@/lib/loyalty";
 // The estimate is debounced: typing in the cart must not fire a request per tap,
 // and a page that stopped matching the response is never allowed to land.
 export function useCartPointsPreview(): CartPointsPreview | null {
-  const { authFetch, loyaltyEnabled, loggedIn, subtotal, coupon, couponDiscount } = useApp();
+  const { authFetch, loyaltyEnabled, loggedIn, subtotal, coupon, checkoutTotals } = useApp();
   const [preview, setPreview] = useState<CartPointsPreview | null>(null);
   const active = loyaltyEnabled && loggedIn && subtotal > 0;
 
@@ -22,7 +22,11 @@ export function useCartPointsPreview(): CartPointsPreview | null {
       loyaltyApi
         .previewCart(authFetch, {
           subTotal: subtotal,
-          productDiscountAmount: coupon ? couponDiscount : 0,
+          // The contract's own split: offers, the applied voucher, and whether a
+          // coupon is on. The coupon's amount has no field, only its flag.
+          productDiscountAmount: 0,
+          offerDiscountAmount: checkoutTotals?.offerDiscountAmount ?? 0,
+          loyaltyDiscountAmount: checkoutTotals?.loyaltyDiscountAmount ?? 0,
           hasCouponApplied: Boolean(coupon),
         })
         .then((data) => {
@@ -36,7 +40,7 @@ export function useCartPointsPreview(): CartPointsPreview | null {
       stale = true;
       clearTimeout(timer);
     };
-  }, [active, authFetch, subtotal, coupon, couponDiscount]);
+  }, [active, authFetch, subtotal, coupon, checkoutTotals?.offerDiscountAmount, checkoutTotals?.loyaltyDiscountAmount]);
 
   return preview;
 }

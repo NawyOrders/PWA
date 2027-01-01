@@ -12,7 +12,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn(), push: vi.
 const voucher = (over: Record<string, unknown> = {}) => ({
   id: "v1", rewardId: "w1", titleAr: "قسيمة الخصم", titleEn: "Discount voucher", rewardType: "FixedDiscountVoucher",
   pointsSpent: 200, menuItemId: null, itemSizeId: null, discountValue: 50, maxDiscountAmount: null,
-  minOrderSubTotal: 150, status: "Available", expiresAtUtc: null, redeemedAtUtc: "2026-11-20T10:00:00Z", ...over,
+  minOrderSubTotal: 150, status: "Available", expiresAtUtc: null, redeemedAtUtc: "2026-11-20T10:00:00Z",
+  appliedOrderId: null, appliedDiscountAmount: null, appliedAtUtc: null, consumedAtUtc: null, refundedAtUtc: null, ...over,
 });
 
 const json = (data: unknown, status = 200) =>
@@ -23,7 +24,10 @@ let byStatus: Record<string, unknown>;
 beforeEach(() => {
   byStatus = {
     Available: [voucher(), voucher({ id: "v2", titleAr: "توصيل مجاني", rewardType: "FreeDeliveryVoucher", pointsSpent: 150, discountValue: null, minOrderSubTotal: null })],
-    AppliedToOrder: [voucher({ id: "v3", status: "AppliedToOrder", titleAr: "برجر كلاسيك مجاني", rewardType: "FreeMenuItem" })],
+    AppliedToOrder: [voucher({
+      id: "v3", status: "AppliedToOrder", titleAr: "برجر كلاسيك مجاني", rewardType: "FreeMenuItem",
+      appliedOrderId: "10512", appliedDiscountAmount: 35, appliedAtUtc: "2026-11-22T10:00:00Z",
+    })],
     Consumed: [voucher({ id: "v4", status: "Consumed" })],
     Refunded: [voucher({ id: "v5", status: "Refunded" })],
   };
@@ -92,5 +96,22 @@ describe("LoyaltyRedemptionsView", () => {
     fail = false;
     fireEvent.click(screen.getByRole("button", { name: "إعادة المحاولة" }));
     expect(await screen.findByText("قسيمة الخصم")).toBeInTheDocument();
+  });
+});
+
+describe("what a voucher took off the order", () => {
+  it("shows the amount the server applied, not just the points it cost", async () => {
+    render(<LoyaltyRedemptionsView />);
+    await screen.findByText("قسيمة الخصم");
+    fireEvent.click(screen.getByRole("tab", { name: "قيد الطلب (1)" }));
+    const amount = await screen.findByTestId("voucher-applied-amount");
+    expect(amount.textContent).toContain("35");
+    expect(amount.textContent).toContain("ج.م");
+  });
+
+  it("says nothing about an amount when the server did not report one", async () => {
+    render(<LoyaltyRedemptionsView />);
+    await screen.findByText("قسيمة الخصم");
+    expect(screen.queryByTestId("voucher-applied-amount")).toBeNull();
   });
 });
