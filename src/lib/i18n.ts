@@ -1257,6 +1257,7 @@ const en: Record<string, string> = {
   "باقي {points} نقطة للترقية": "{points} points to the next tier",
   "{count} طلبات متتالية": "{count} orders in a row",
   "{count} درع حماية": "{count} freeze shields",
+  "+ درع حماية": "+ freeze shield",
   "باقي {count} طلب للمحطة الجاية (+{bonus} نقطة)": "{count} orders to the next milestone (+{bonus} points)",
   "كل القسائم": "All vouchers",
   "مشاركة الكود": "Share the code",
@@ -1271,7 +1272,10 @@ const en: Record<string, string> = {
   "خصم نسبة": "Percentage discount",
   "قيد الطلب": "Applied to an order",
   "مستردة": "Refunded",
+  "خصمت {amount} ج.م من الطلب": "Deducted {amount} EGP from the order",
   "باقي {points} نقطة للحد الأدنى": "{points} points to the minimum",
+  "باقي {amount} جنيه للحد الأدنى": "{amount} EGP to the minimum",
+  "أضف الصنف المجاني للسلة وطبّق": "Add the free item to the cart and apply",
   // floating assistant
   "المساعد الذكي": "Assistant",
   "سيرفو": "Servo",
