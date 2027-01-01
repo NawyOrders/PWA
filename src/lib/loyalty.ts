@@ -64,6 +64,12 @@ export type Redemption = {
   status: RedemptionStatus;
   expiresAtUtc: string | null;
   redeemedAtUtc: string;
+  /** The order this voucher was applied to, and what it took off it. */
+  appliedOrderId: string | null;
+  appliedDiscountAmount: number | null;
+  appliedAtUtc: string | null;
+  consumedAtUtc: string | null;
+  refundedAtUtc: string | null;
 };
 
 export type LoyaltyTransaction = {
@@ -128,8 +134,10 @@ export type LoyaltyDashboard = {
       requiredStreak: number;
       ordersRemaining: number;
       bonusPoints: number;
-      /** Sent once the API exposes the milestone's shield; absent today. */
-      grantFreezeShield?: boolean | null;
+      pointMultiplier: number;
+      badgeNameAr: string | null;
+      badgeNameEn: string | null;
+      grantFreezeShield: boolean;
     } | null;
   } | null;
   recentTransactions: LoyaltyTransaction[];
@@ -174,6 +182,13 @@ export type RedeemResult = { redemption: Redemption; remainingPointsBalance: num
 
 const PAGE_SIZE_MAX = 50;
 
+// A money field on its way out: finite and never negative, so JSON can never
+// turn it into null (Infinity does exactly that)
+function amountOrZero(value: unknown): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
 function pageSize(value: number | undefined): number {
   const n = Math.floor(Number(value ?? 20));
   return Number.isFinite(n) ? Math.min(Math.max(n, 1), PAGE_SIZE_MAX) : 20;
@@ -200,7 +215,13 @@ export const loyaltyApi = {
 
   previewCart: (
     authFetch: AuthFetch,
-    body: { subTotal: number; productDiscountAmount?: number; hasCouponApplied?: boolean },
+    body: {
+      subTotal: number;
+      productDiscountAmount?: number;
+      offerDiscountAmount?: number;
+      loyaltyDiscountAmount?: number;
+      hasCouponApplied?: boolean;
+    },
   ) =>
     tenantRequest<CartPointsPreview>(
       "/api/v1/loyalty/preview-cart-points",
@@ -208,8 +229,10 @@ export const loyaltyApi = {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          subTotal: Math.max(0, Number(body.subTotal) || 0),
-          productDiscountAmount: Math.max(0, Number(body.productDiscountAmount) || 0),
+          subTotal: amountOrZero(body.subTotal),
+          productDiscountAmount: amountOrZero(body.productDiscountAmount),
+          offerDiscountAmount: amountOrZero(body.offerDiscountAmount),
+          loyaltyDiscountAmount: amountOrZero(body.loyaltyDiscountAmount),
           hasCouponApplied: body.hasCouponApplied === true,
         }),
       },

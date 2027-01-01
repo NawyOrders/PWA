@@ -12,7 +12,8 @@ const json = (data: unknown) => new Response(JSON.stringify({ statusCode: 200, i
 const voucher = (over: Record<string, unknown> = {}) => ({
   id: "v1", rewardId: "w1", titleAr: "خصم 20", titleEn: "20 off", rewardType: "FixedDiscountVoucher", pointsSpent: 100,
   menuItemId: null, itemSizeId: null, discountValue: 20, maxDiscountAmount: null, minOrderSubTotal: null, status: "Available",
-  expiresAtUtc: null, redeemedAtUtc: "2026-11-01T00:00:00Z", ...over,
+  expiresAtUtc: null, redeemedAtUtc: "2026-11-01T00:00:00Z",
+  appliedOrderId: null, appliedDiscountAmount: null, appliedAtUtc: null, consumedAtUtc: null, refundedAtUtc: null, ...over,
 });
 const preview = (over: Record<string, unknown> = {}) => ({
   isLoyaltyEnabled: true, redemptionStackingBlockedByCoupon: false, estimatedPoints: 42, currentPointsBalance: 10, projectedPointsBalance: 52,
@@ -61,7 +62,13 @@ describe("LoyaltyCheckout", () => {
     render(<LoyaltyCheckout delivery />);
     expect(await screen.findByText("هتكسب حوالي 42 نقطة بالطلب ده")).toBeInTheDocument();
     expect(screen.getByText("زوّد 10 جنيه واكسب 5 نقاط")).toBeInTheDocument();
-    expect(previews).toEqual([{ subTotal: 150, productDiscountAmount: 0, hasCouponApplied: false }]);
+    expect(previews).toEqual([{ subTotal: 150, productDiscountAmount: 0, offerDiscountAmount: 0, loyaltyDiscountAmount: 0, hasCouponApplied: false }]);
+  });
+
+  it("sends the offer and the applied voucher discounts the contract asks for", async () => {
+    Object.assign(ctx, { checkoutTotals: { offerDiscountAmount: 12, couponDiscountAmount: 0, loyaltyDiscountAmount: 35 } });
+    render(<LoyaltyCheckout delivery />);
+    await waitFor(() => expect(previews[0]).toMatchObject({ offerDiscountAmount: 12, loyaltyDiscountAmount: 35, productDiscountAmount: 0 }));
   });
 
   it("lets the customer pick an eligible voucher by redemption id (not reward id)", async () => {
@@ -99,7 +106,8 @@ describe("LoyaltyCheckout", () => {
     Object.assign(ctx, { coupon: "SAVE10", couponDiscount: 10 });
     render(<LoyaltyCheckout delivery />);
     expect(await screen.findByRole("radio")).toBeDisabled();
-    await waitFor(() => expect(previews[0]).toMatchObject({ hasCouponApplied: true, productDiscountAmount: 10 }));
+    // The coupon is a flag on the contract, never a product discount
+    await waitFor(() => expect(previews[0]).toMatchObject({ hasCouponApplied: true, productDiscountAmount: 0 }));
   });
 
   it("drops a selected voucher that stopped being valid so it is never sent with the order", async () => {
