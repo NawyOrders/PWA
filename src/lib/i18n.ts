@@ -701,7 +701,7 @@ const en: Record<string, string> = {
 
   // footer
   "جوعك بيوصل بسرعة": "Your cravings, delivered fast",
-  "مطعم برجر وكومبو في تقدمك آمن. أوردرات طازة وتوصيل سريع، والدفع كاش أو أونلاين.": "Burgers, combos and safe checkout. Fresh orders, fast delivery and cash or online payment.",
+  "{name}: أكل طازة، توصيل لحد باب البيت، والدفع كاش أو أونلاين.": "{name}: fresh food, delivery to your door, and you can pay cash or online.",
   "خدمة العملاء والطلب": "Customer service & orders",
   "يومياً من 11 صباحاً حتى 3 بعد منتصف الليل": "Daily from 11 AM to 3 AM",
   "الأقسام السريعة": "Quick links",
@@ -1257,6 +1257,7 @@ const en: Record<string, string> = {
   "باقي {points} نقطة للترقية": "{points} points to the next tier",
   "{count} طلبات متتالية": "{count} orders in a row",
   "{count} درع حماية": "{count} freeze shields",
+  "+ درع حماية": "+ freeze shield",
   "باقي {count} طلب للمحطة الجاية (+{bonus} نقطة)": "{count} orders to the next milestone (+{bonus} points)",
   "كل القسائم": "All vouchers",
   "مشاركة الكود": "Share the code",
@@ -1271,7 +1272,10 @@ const en: Record<string, string> = {
   "خصم نسبة": "Percentage discount",
   "قيد الطلب": "Applied to an order",
   "مستردة": "Refunded",
+  "خصمت {amount} ج.م من الطلب": "Deducted {amount} EGP from the order",
   "باقي {points} نقطة للحد الأدنى": "{points} points to the minimum",
+  "باقي {amount} جنيه للحد الأدنى": "{amount} EGP to the minimum",
+  "أضف الصنف المجاني للسلة وطبّق": "Add the free item to the cart and apply",
   // floating assistant
   "المساعد الذكي": "Assistant",
   "سيرفو": "Servo",
