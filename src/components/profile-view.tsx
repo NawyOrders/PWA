@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   CircleHelp,
   Coins,
+  Copy,
   Crown,
   Heart,
   History,
@@ -39,6 +40,7 @@ export function ProfileView() {
     orders,
     profile,
     t,
+    toast,
     logout,
   } = useApp();
   const router = useRouter();
@@ -52,6 +54,18 @@ export function ProfileView() {
   const tierName = tier ? localized(lang, tier.nameAr, tier.nameEn) : "";
   // A feature that is off shows a dash rather than a number it cannot stand behind
   const pointsValue = loyaltyEnabled && dashboard ? dashboard.currentPointsBalance : "—";
+  // The same code the loyalty hub hands out, shown here so it is findable from the account too
+  const referralCode = loyaltyEnabled ? dashboard?.referralCode ?? null : null;
+
+  const copyReferral = async () => {
+    if (!referralCode) return;
+    try {
+      await navigator.clipboard.writeText(referralCode);
+      toast(t("تم نسخ الكود"), "info");
+    } catch {
+      toast(t("تعذر النسخ"), "info");
+    }
+  };
 
   const stats: { key: string; label: string; value: number | string; icon: React.ComponentType<LucideProps>; tile: string }[] = [
     { key: "favorites", label: "المفضلة", value: favorites.length, icon: Heart, tile: "bg-brand-soft text-brand" },
@@ -131,6 +145,25 @@ export function ProfileView() {
               );
             })}
           </section>
+
+          {referralCode ? (
+            <section className="motion-stagger card flex items-center justify-between gap-3 p-4" data-testid="profile-referral">
+              <div className="text-start">
+                <p className="text-xs text-muted">{t("كود الدعوة بتاعك")}</p>
+                <p className="mt-1 text-lg font-extrabold tracking-wider" dir="ltr">
+                  {referralCode}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void copyReferral()}
+                aria-label={t("نسخ الكود")}
+                className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft text-brand"
+              >
+                <Copy className="size-4" />
+              </button>
+            </section>
+          ) : null}
 
           <div className={`motion-stagger grid gap-2.5 ${actions.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
             {actions.map((action) => {
