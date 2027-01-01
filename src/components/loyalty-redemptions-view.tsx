@@ -30,6 +30,11 @@ export function VoucherWalletCard({ voucher }: { voucher: Redemption }) {
   } else {
     terms.push(t("بدون تاريخ انتهاء"));
   }
+  // What the server says the voucher actually took off the order it was used on
+  const appliedAmount =
+    voucher.appliedDiscountAmount != null && voucher.appliedDiscountAmount > 0
+      ? formatPrice(voucher.appliedDiscountAmount)
+      : null;
 
   return (
     <li className="card p-3.5" data-testid={`voucher-${voucher.status}`}>
@@ -53,6 +58,11 @@ export function VoucherWalletCard({ voucher }: { voucher: Redemption }) {
             {" · "}
             {t("{points} نقطة", { points: voucher.pointsSpent })}
           </p>
+          {appliedAmount ? (
+            <p className="mt-0.5 text-[11px] font-extrabold text-success" data-testid="voucher-applied-amount">
+              {t("خصمت {amount} ج.م من الطلب", { amount: appliedAmount })}
+            </p>
+          ) : null}
           <p className="mt-0.5 text-[10px] font-semibold text-muted">{terms.join(" · ")}</p>
 
           {voucher.status === "Available" ? (

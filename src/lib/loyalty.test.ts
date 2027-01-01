@@ -28,7 +28,8 @@ function voucher(over: Partial<Redemption> = {}): Redemption {
   return {
     id: "r1", rewardId: "w1", titleAr: "قسيمة", titleEn: "Voucher", rewardType: "FixedDiscountVoucher",
     pointsSpent: 100, menuItemId: null, itemSizeId: null, discountValue: 20, maxDiscountAmount: null,
-    minOrderSubTotal: null, status: "Available", expiresAtUtc: null, redeemedAtUtc: "2026-11-01T00:00:00Z", ...over,
+    minOrderSubTotal: null, status: "Available", expiresAtUtc: null, redeemedAtUtc: "2026-11-01T00:00:00Z",
+    appliedOrderId: null, appliedDiscountAmount: null, appliedAtUtc: null, consumedAtUtc: null, refundedAtUtc: null, ...over,
   };
 }
 const base = { cartSubTotal: 200, cartItems: [], fulfilment: "delivery" as const, deliveryFee: 20, couponApplied: false, allowStackingWithCoupons: false, now: NOW };
@@ -72,8 +73,20 @@ describe("loyaltyApi requests", () => {
   });
   it("previewCart coerces hostile numbers and never sends negatives", async () => {
     const f = fetcher(envelope({ isLoyaltyEnabled: true }));
-    await loyaltyApi.previewCart(f, { subTotal: -5, productDiscountAmount: Number.NaN, hasCouponApplied: "yes" as never });
-    expect(JSON.parse(String(f.mock.calls[0][1]?.body))).toEqual({ subTotal: 0, productDiscountAmount: 0, hasCouponApplied: false });
+    await loyaltyApi.previewCart(f, {
+      subTotal: -5,
+      productDiscountAmount: Number.NaN,
+      offerDiscountAmount: -2,
+      loyaltyDiscountAmount: Number.POSITIVE_INFINITY,
+      hasCouponApplied: "yes" as never,
+    });
+    expect(JSON.parse(String(f.mock.calls[0][1]?.body))).toEqual({
+      subTotal: 0,
+      productDiscountAmount: 0,
+      offerDiscountAmount: 0,
+      loyaltyDiscountAmount: 0,
+      hasCouponApplied: false,
+    });
   });
   it("never sets its own Authorization header: the signed fetch owns the bearer token", async () => {
     const f = fetcher(envelope({}));
