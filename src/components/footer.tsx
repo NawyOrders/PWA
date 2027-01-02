@@ -5,28 +5,30 @@ import { Clock3, Mail, MapPin, MessageCircle, PhoneCall } from "lucide-react";
 import { LogoMark } from "@/components/logo";
 import { InstallButton } from "@/components/install-button";
 import { useApp } from "@/components/providers";
+import { useMenuCategories } from "@/hooks/use-tenant-menu";
 import { branchHoursLabel, brandingName } from "@/lib/branding";
 
-const quickLinks = [
-  { label: "الأكثر طلباً", href: "/categories" },
-  { label: "برجر لحم", href: "/categories" },
-  { label: "بيتزا", href: "/search?q=%D8%A8%D9%8A%D8%AA%D8%B2%D8%A7" },
-  { label: "ساندويتشات", href: "/search?q=%D8%AA%D9%88%D8%B3%D8%AA" },
-  { label: "عروض التوصيل المجاني", href: "/search?q=%D8%B9%D8%B1%D9%88%D8%B6" },
-  { label: "المشروبات والحلويات", href: "/categories" },
-];
+// Enough to fill the column without letting a long menu unbalance it
+const QUICK_LINK_LIMIT = 5;
 
 const companyLinks = [
   { label: "عن ناوي أوردرز", href: "/about" },
   { label: "سياسة الخصوصية", href: "/privacy-policy" },
   { label: "حذف الحساب", href: "/delete-account" },
   { label: "الشروط والأحكام", href: "/terms-and-conditions" },
-  { label: "المساعدة والدعم", href: "/help" },
-  { label: "تواصل معنا", href: "/help/chat" },
 ];
 
 export function Footer() {
   const { t, branding, lang, branches } = useApp();
+  // The quick links are the tenant's own categories, not a fixed list for one restaurant
+  const { data: categories } = useMenuCategories();
+  const quickLinks = (categories ?? [])
+    .map((category) => ((lang === "ar" ? category.nameAr || category.nameEn : category.nameEn || category.nameAr) ?? "").trim())
+    .filter(Boolean)
+    .slice(0, QUICK_LINK_LIMIT)
+    .map((label) => ({ label, href: "/categories" }));
+  // A tenant that has no categories yet still gets a way into the menu
+  if (quickLinks.length === 0) quickLinks.push({ label: t("الأقسام"), href: "/categories" });
   const storeName = brandingName(branding, lang) ?? t("ناوي أوردرز");
   const phone = branding?.contactPhone?.trim() || "19885";
   const telHref = `tel:${phone.replace(/[^\d+]/g, "")}`;
@@ -45,7 +47,7 @@ export function Footer() {
             </div>
           </div>
           <p className="mt-5 text-sm leading-7 text-muted">
-            {t("مطعم برجر وكومبو في تقدمك آمن. أوردرات طازة وتوصيل سريع، والدفع كاش أو أونلاين.")}
+            {t("{name}: أكل طازة، توصيل لحد باب البيت، والدفع كاش أو أونلاين.", { name: storeName })}
           </p>
           <div className="mt-6 rounded-2xl border border-line bg-white p-4">
             <p className="text-xs text-muted">{t("خدمة العملاء والطلب")}</p>
@@ -91,8 +93,8 @@ export function Footer() {
         <div>
           <h3 className="text-base font-bold">{t("الأقسام السريعة")}</h3>
           <ul className="mt-5 space-y-3 text-sm text-muted">
-            {quickLinks.map((link) => (
-              <li key={link.label}>
+            {quickLinks.map((link, index) => (
+              <li key={`${link.href}-${index}-${link.label}`}>
                 <Link href={link.href} className="motion-underline inline-block py-1 transition hover:text-brand">
                   {t(link.label)}
                 </Link>
